@@ -1,0 +1,92 @@
+name: cloudtenants
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: cloudtenants-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cloudtenants}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cloudtenants}
+      POSTGRES_DB: cloudtenants
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: cloudtenants-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: cloudtenants-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: cloudtenants
+      RABBITMQ_DEFAULT_PASS: cloudtenants
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: cloudtenants-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    ports:
+      - "9090:9090"
+    volumes:
+      - ../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: cloudtenants-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+
+  loki:
+    image: grafana/loki:3.3.0
+    container_name: cloudtenants-loki
+    command: ["-config.file=/etc/loki/config.yml"]
+    ports:
+      - "3100:3100"
+    volumes:
+      - ../observability/loki/config.yml:/etc/loki/config.yml:ro
+
+  tempo:
+    image: grafana/tempo:2.6.0
+    container_name: cloudtenants-tempo
+    command: ["-config.file=/etc/tempo/config.yml"]
+    ports:
+      - "3200:3200"
+      - "4317:4317"
+      - "4318:4318"
+    volumes:
+      - ../observability/tempo/config.yml:/etc/tempo/config.yml:ro
+
+volumes:
+  postgres-data:
+  grafana-data:

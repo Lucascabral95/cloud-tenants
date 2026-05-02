@@ -1,0 +1,17 @@
+flowchart LR
+  user[User] --> web[Next.js Web]
+  web --> gateway[Go API Gateway]
+  gateway --> auth[NestJS Auth Service]
+  gateway --> saga[NestJS Saga Orchestrator]
+  gateway --> project[Go Project Service]
+  gateway --> usage[Go Usage Service]
+  gateway --> audit[Go Audit Service]
+  saga --> tenant[Go Tenant Service]
+  saga --> billing[NestJS Billing Service]
+  saga --> usage
+  billing --> broker[RabbitMQ]
+  project --> broker
+  usage --> broker
+  broker --> audit
+  postgres[(PostgreSQL per service)]
+  redis[(Redis)]

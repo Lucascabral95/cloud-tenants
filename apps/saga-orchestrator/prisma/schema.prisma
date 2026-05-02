@@ -1,0 +1,37 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/infrastructure/prisma/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("ORCHESTRATOR_DATABASE_URL")
+}
+
+model SagaInstance {
+  id             String   @id @default(uuid()) @db.Uuid
+  sagaType       String
+  status         String
+  idempotencyKey String
+  context        Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  steps          SagaStep[]
+
+  @@unique([sagaType, idempotencyKey])
+  @@index([status, createdAt])
+}
+
+model SagaStep {
+  id             String       @id @default(uuid()) @db.Uuid
+  sagaInstanceId String       @db.Uuid
+  name           String
+  status         String
+  attempts       Int          @default(0)
+  errorMessage   String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  sagaInstance   SagaInstance @relation(fields: [sagaInstanceId], references: [id])
+
+  @@unique([sagaInstanceId, name])
+}

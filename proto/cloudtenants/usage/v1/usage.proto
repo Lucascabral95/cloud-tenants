@@ -1,0 +1,80 @@
+syntax = "proto3";
+
+package cloudtenants.usage.v1;
+
+option go_package = "github.com/lucas/cloud-tenants/gen/go/cloudtenants/usage/v1;usagev1";
+
+service UsageService {
+  rpc InitializeTenantQuota(InitializeTenantQuotaRequest) returns (InitializeTenantQuotaResponse);
+  rpc DeleteTenantQuota(DeleteTenantQuotaRequest) returns (DeleteTenantQuotaResponse);
+  rpc ValidateQuota(ValidateQuotaRequest) returns (ValidateQuotaResponse);
+  rpc IncrementUsage(IncrementUsageRequest) returns (IncrementUsageResponse);
+  rpc DisableTenantQuota(DisableTenantQuotaRequest) returns (DisableTenantQuotaResponse);
+  rpc EnableTenantQuota(EnableTenantQuotaRequest) returns (EnableTenantQuotaResponse);
+}
+
+message InitializeTenantQuotaRequest {
+  string tenant_id = 1;
+  string plan_code = 2;
+  string idempotency_key = 3;
+}
+
+message InitializeTenantQuotaResponse {
+  string quota_id = 1;
+  string status = 2;
+}
+
+message DeleteTenantQuotaRequest {
+  string tenant_id = 1;
+  string idempotency_key = 2;
+}
+
+message DeleteTenantQuotaResponse {
+  string tenant_id = 1;
+  string status = 2;
+}
+
+message ValidateQuotaRequest {
+  string tenant_id = 1;
+  string metric = 2;
+  int64 requested_increment = 3;
+}
+
+message ValidateQuotaResponse {
+  bool allowed = 1;
+  int64 current_usage = 2;
+  int64 limit = 3;
+  string reason = 4;
+}
+
+message IncrementUsageRequest {
+  string tenant_id = 1;
+  string metric = 2;
+  int64 amount = 3;
+  string idempotency_key = 4;
+}
+
+message IncrementUsageResponse {
+  int64 current_usage = 1;
+  int64 limit = 2;
+}
+
+message DisableTenantQuotaRequest {
+  string tenant_id = 1;
+  string idempotency_key = 2;
+}
+
+message DisableTenantQuotaResponse {
+  string tenant_id = 1;
+  string status = 2;
+}
+
+message EnableTenantQuotaRequest {
+  string tenant_id = 1;
+  string idempotency_key = 2;
+}
+
+message EnableTenantQuotaResponse {
+  string tenant_id = 1;
+  string status = 2;
+}

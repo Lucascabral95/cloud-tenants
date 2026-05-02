@@ -1,0 +1,13 @@
+{
+  "event_id": "10000000-0000-4000-8000-000000000004",
+  "event_type": "ProjectCreated",
+  "schema_version": 1,
+  "tenant_id": "20000000-0000-4000-8000-000000000001",
+  "correlation_id": "corr-local-project-001",
+  "occurred_at": "2026-05-02T12:30:00Z",
+  "producer": "project-service",
+  "payload": {
+    "project_id": "60000000-0000-4000-8000-000000000001",
+    "created_by": "40000000-0000-4000-8000-000000000001"
+  }
+}

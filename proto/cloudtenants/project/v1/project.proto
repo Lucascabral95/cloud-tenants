@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package cloudtenants.project.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/lucas/cloud-tenants/gen/go/cloudtenants/project/v1;projectv1";
+
+service ProjectService {
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
+  rpc ArchiveProject(ArchiveProjectRequest) returns (ArchiveProjectResponse);
+}
+
+message CreateProjectRequest {
+  string tenant_id = 1;
+  string name = 2;
+  string created_by = 3;
+  string idempotency_key = 4;
+}
+
+message CreateProjectResponse {
+  Project project = 1;
+}
+
+message ListProjectsRequest {
+  string tenant_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListProjectsResponse {
+  repeated Project projects = 1;
+  string next_page_token = 2;
+}
+
+message ArchiveProjectRequest {
+  string tenant_id = 1;
+  string project_id = 2;
+  string archived_by = 3;
+  string idempotency_key = 4;
+}
+
+message ArchiveProjectResponse {
+  Project project = 1;
+}
+
+message Project {
+  string id = 1;
+  string tenant_id = 2;
+  string name = 3;
+  string status = 4;
+  string created_by = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}

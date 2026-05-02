@@ -1,0 +1,9 @@
+go 1.25.3
+
+use (
+	./apps/audit-service
+	./apps/gateway
+	./apps/project-service
+	./apps/tenant-service
+	./apps/usage-service
+)

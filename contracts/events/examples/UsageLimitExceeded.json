@@ -1,0 +1,15 @@
+{
+  "event_id": "10000000-0000-4000-8000-000000000003",
+  "event_type": "UsageLimitExceeded",
+  "schema_version": 1,
+  "tenant_id": "20000000-0000-4000-8000-000000000001",
+  "correlation_id": "corr-local-usage-001",
+  "occurred_at": "2026-05-02T12:20:00Z",
+  "producer": "usage-service",
+  "payload": {
+    "limit_type": "PROJECTS",
+    "current_usage": 4,
+    "limit": 3,
+    "plan": "FREE"
+  }
+}

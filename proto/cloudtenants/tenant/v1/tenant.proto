@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package cloudtenants.tenant.v1;
+
+option go_package = "github.com/lucas/cloud-tenants/gen/go/cloudtenants/tenant/v1;tenantv1";
+
+service TenantService {
+  rpc CreateTenant(CreateTenantRequest) returns (CreateTenantResponse);
+  rpc ActivateTenant(ActivateTenantRequest) returns (TenantResponse);
+  rpc CancelTenant(CancelTenantRequest) returns (TenantResponse);
+  rpc MarkOnboardingFailed(MarkOnboardingFailedRequest) returns (TenantResponse);
+  rpc SuspendTenant(SuspendTenantRequest) returns (TenantResponse);
+  rpc ReactivateTenant(ReactivateTenantRequest) returns (TenantResponse);
+  rpc GetTenant(GetTenantRequest) returns (TenantResponse);
+}
+
+message CreateTenantRequest {
+  string name = 1;
+  string slug = 2;
+  string idempotency_key = 3;
+}
+
+message CreateTenantResponse {
+  string tenant_id = 1;
+  string status = 2;
+}
+
+message ActivateTenantRequest {
+  string tenant_id = 1;
+  string idempotency_key = 2;
+}
+
+message CancelTenantRequest {
+  string tenant_id = 1;
+  string idempotency_key = 2;
+}
+
+message MarkOnboardingFailedRequest {
+  string tenant_id = 1;
+  string reason = 2;
+  string idempotency_key = 3;
+}
+
+message SuspendTenantRequest {
+  string tenant_id = 1;
+  string reason = 2;
+  string idempotency_key = 3;
+}
+
+message ReactivateTenantRequest {
+  string tenant_id = 1;
+  string idempotency_key = 2;
+}
+
+message GetTenantRequest {
+  string tenant_id = 1;
+}
+
+message TenantResponse {
+  string tenant_id = 1;
+  string name = 2;
+  string slug = 3;
+  string status = 4;
+}

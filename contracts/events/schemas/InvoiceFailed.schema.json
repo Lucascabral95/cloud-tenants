@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cloudtenants.local/events/InvoiceFailed.schema.json",
+  "title": "InvoiceFailed",
+  "type": "object",
+  "required": ["event_id", "event_type", "schema_version", "tenant_id", "correlation_id", "occurred_at", "producer", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "const": "InvoiceFailed" },
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "tenant_id": { "type": "string", "format": "uuid" },
+    "correlation_id": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "producer": { "const": "billing-service" },
+    "payload": {
+      "type": "object",
+      "required": ["invoice_id", "amount_cents", "currency", "failure_reason"],
+      "properties": {
+        "invoice_id": { "type": "string", "format": "uuid" },
+        "amount_cents": { "type": "integer", "minimum": 0 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "failure_reason": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

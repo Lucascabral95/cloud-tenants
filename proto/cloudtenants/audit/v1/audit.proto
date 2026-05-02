@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package cloudtenants.audit.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/lucas/cloud-tenants/gen/go/cloudtenants/audit/v1;auditv1";
+
+service AuditService {
+  rpc AppendAuditLog(AppendAuditLogRequest) returns (AppendAuditLogResponse);
+  rpc GetAuditLogs(GetAuditLogsRequest) returns (GetAuditLogsResponse);
+}
+
+message AppendAuditLogRequest {
+  string tenant_id = 1;
+  string actor_user_id = 2;
+  string action = 3;
+  string entity_type = 4;
+  string entity_id = 5;
+  string metadata_json = 6;
+  string correlation_id = 7;
+  string trace_id = 8;
+}
+
+message AppendAuditLogResponse {
+  string audit_log_id = 1;
+}
+
+message GetAuditLogsRequest {
+  string tenant_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message AuditLog {
+  string id = 1;
+  string tenant_id = 2;
+  string actor_user_id = 3;
+  string action = 4;
+  string entity_type = 5;
+  string entity_id = 6;
+  string metadata_json = 7;
+  string correlation_id = 8;
+  string trace_id = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message GetAuditLogsResponse {
+  repeated AuditLog audit_logs = 1;
+  string next_page_token = 2;
+}

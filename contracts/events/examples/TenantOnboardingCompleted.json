@@ -1,0 +1,15 @@
+{
+  "event_id": "10000000-0000-4000-8000-000000000001",
+  "event_type": "TenantOnboardingCompleted",
+  "schema_version": 1,
+  "tenant_id": "20000000-0000-4000-8000-000000000001",
+  "correlation_id": "corr-local-onboarding-001",
+  "occurred_at": "2026-05-02T12:00:00Z",
+  "producer": "saga-orchestrator",
+  "payload": {
+    "saga_id": "30000000-0000-4000-8000-000000000001",
+    "owner_user_id": "40000000-0000-4000-8000-000000000001",
+    "subscription_id": "50000000-0000-4000-8000-000000000001",
+    "plan_code": "FREE"
+  }
+}

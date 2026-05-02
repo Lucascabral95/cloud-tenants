@@ -1,0 +1,74 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors and IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*.sublime-workspace
+*.sublime-project
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/
+
+# Go
+bin/
+coverage.out
+coverage/
+*.test
+*.prof
+.gocache/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm-cache/
+.next/
+out/
+dist/
+.turbo/
+.vercel/
+
+# Prisma
+apps/**/prisma/generated/
+apps/**/src/infrastructure/prisma/generated/
+
+# Build outputs and local data
+.docker/
+.cache/
+tmp/
+temp/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Logs
+*.log
+
+# Test and reports
+junit.xml
+test-results/
+playwright-report/
+coverage-final.json

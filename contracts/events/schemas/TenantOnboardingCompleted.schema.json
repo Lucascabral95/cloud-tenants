@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cloudtenants.local/events/TenantOnboardingCompleted.schema.json",
+  "title": "TenantOnboardingCompleted",
+  "type": "object",
+  "required": ["event_id", "event_type", "schema_version", "tenant_id", "correlation_id", "occurred_at", "producer", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "const": "TenantOnboardingCompleted" },
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "tenant_id": { "type": "string", "format": "uuid" },
+    "correlation_id": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "producer": { "const": "saga-orchestrator" },
+    "payload": {
+      "type": "object",
+      "required": ["saga_id", "owner_user_id", "subscription_id", "plan_code"],
+      "properties": {
+        "saga_id": { "type": "string", "format": "uuid" },
+        "owner_user_id": { "type": "string", "format": "uuid" },
+        "subscription_id": { "type": "string", "format": "uuid" },
+        "plan_code": { "type": "string", "enum": ["FREE", "PRO", "ENTERPRISE"] }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

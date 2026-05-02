@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cloudtenants.local/events/UsageLimitExceeded.schema.json",
+  "title": "UsageLimitExceeded",
+  "type": "object",
+  "required": ["event_id", "event_type", "schema_version", "tenant_id", "correlation_id", "occurred_at", "producer", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "const": "UsageLimitExceeded" },
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "tenant_id": { "type": "string", "format": "uuid" },
+    "correlation_id": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "producer": { "const": "usage-service" },
+    "payload": {
+      "type": "object",
+      "required": ["limit_type", "current_usage", "limit", "plan"],
+      "properties": {
+        "limit_type": { "type": "string", "enum": ["MONTHLY_REQUESTS", "PROJECTS", "USERS"] },
+        "current_usage": { "type": "integer", "minimum": 0 },
+        "limit": { "type": "integer", "minimum": 0 },
+        "plan": { "type": "string", "enum": ["FREE", "PRO", "ENTERPRISE"] }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

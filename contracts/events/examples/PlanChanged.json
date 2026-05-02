@@ -1,0 +1,14 @@
+{
+  "event_id": "10000000-0000-4000-8000-000000000002",
+  "event_type": "PlanChanged",
+  "schema_version": 1,
+  "tenant_id": "20000000-0000-4000-8000-000000000001",
+  "correlation_id": "corr-local-upgrade-001",
+  "occurred_at": "2026-05-02T12:10:00Z",
+  "producer": "billing-service",
+  "payload": {
+    "old_plan": "FREE",
+    "new_plan": "PRO",
+    "changed_by": "40000000-0000-4000-8000-000000000001"
+  }
+}

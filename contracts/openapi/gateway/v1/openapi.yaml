@@ -1,0 +1,421 @@
+openapi: 3.1.0
+info:
+  title: CloudTenants Gateway API
+  version: 0.1.0
+  description: Public REST API exposed by the CloudTenants API Gateway.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /auth/register-company:
+    post:
+      summary: Start tenant onboarding for a new company
+      operationId: registerCompany
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterCompanyRequest"
+      responses:
+        "202":
+          description: Onboarding saga accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SagaAcceptedResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /auth/login:
+    post:
+      summary: Authenticate a user
+      operationId: login
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token and issue a new access token
+      operationId: refreshToken
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Refreshed session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/logout:
+    post:
+      summary: Revoke the current refresh session
+      operationId: logout
+      responses:
+        "204":
+          description: Session revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /me:
+    get:
+      summary: Return the authenticated user and active tenant context
+      operationId: getMe
+      responses:
+        "200":
+          description: Current identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /tenants/current:
+    get:
+      summary: Return the active tenant
+      operationId: getCurrentTenant
+      responses:
+        "200":
+          description: Current tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /projects:
+    get:
+      summary: List projects for the active tenant
+      operationId: listProjects
+      responses:
+        "200":
+          description: Projects
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Create a tenant project
+      operationId: createProject
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequest"
+      responses:
+        "201":
+          description: Project created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "409":
+          $ref: "#/components/responses/PlanLimitExceeded"
+  /usage/current:
+    get:
+      summary: Return current tenant usage
+      operationId: getCurrentUsage
+      responses:
+        "200":
+          description: Current usage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageSummary"
+  /billing/upgrade:
+    post:
+      summary: Start a plan upgrade saga
+      operationId: upgradePlan
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpgradePlanRequest"
+      responses:
+        "202":
+          description: Upgrade saga accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SagaAcceptedResponse"
+  /audit/logs:
+    get:
+      summary: List audit logs for the active tenant
+      operationId: listAuditLogs
+      responses:
+        "200":
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditLog"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    PlanLimitExceeded:
+      description: Tenant exceeded its plan limit
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    RegisterCompanyRequest:
+      type: object
+      required: [company_name, tenant_slug, owner_email, owner_password, owner_full_name]
+      properties:
+        company_name:
+          type: string
+          minLength: 2
+        tenant_slug:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+        owner_email:
+          type: string
+          format: email
+        owner_password:
+          type: string
+          minLength: 12
+        owner_full_name:
+          type: string
+          minLength: 2
+        initial_plan_code:
+          type: string
+          enum: [FREE, PRO, ENTERPRISE]
+          default: FREE
+    LoginRequest:
+      type: object
+      required: [email, password, tenant_slug]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        tenant_slug:
+          type: string
+    LoginResponse:
+      type: object
+      required: [access_token, user]
+      properties:
+        access_token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+    RefreshResponse:
+      type: object
+      required: [access_token]
+      properties:
+        access_token:
+          type: string
+    MeResponse:
+      type: object
+      required: [user, tenant, roles]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        tenant:
+          $ref: "#/components/schemas/Tenant"
+        roles:
+          type: array
+          items:
+            type: string
+    User:
+      type: object
+      required: [id, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+    Tenant:
+      type: object
+      required: [id, slug, name, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [ONBOARDING, ACTIVE, TRIAL, SUSPENDED, CANCELLED, ONBOARDING_FAILED]
+    Project:
+      type: object
+      required: [id, tenant_id, name, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, ARCHIVED]
+        created_at:
+          type: string
+          format: date-time
+    CreateProjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+    UpgradePlanRequest:
+      type: object
+      required: [target_plan_code]
+      properties:
+        target_plan_code:
+          type: string
+          enum: [PRO, ENTERPRISE]
+    UsageSummary:
+      type: object
+      required: [tenant_id, period, metrics]
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        period:
+          type: string
+          example: "2026-05"
+        metrics:
+          type: array
+          items:
+            type: object
+            required: [metric, current_usage, limit]
+            properties:
+              metric:
+                type: string
+              current_usage:
+                type: integer
+              limit:
+                type: integer
+    AuditLog:
+      type: object
+      required: [id, tenant_id, action, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        actor_user_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+        metadata:
+          type: object
+        correlation_id:
+          type: string
+        trace_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    SagaAcceptedResponse:
+      type: object
+      required: [saga_id, status]
+      properties:
+        saga_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [PENDING, RUNNING, COMPLETED, FAILED, COMPENSATING, COMPENSATED, COMPENSATION_FAILED]
+    ErrorResponse:
+      type: object
+      required: [code, message, correlation_id]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        correlation_id:
+          type: string

@@ -1,0 +1,15 @@
+{
+  "event_id": "10000000-0000-4000-8000-000000000005",
+  "event_type": "InvoiceFailed",
+  "schema_version": 1,
+  "tenant_id": "20000000-0000-4000-8000-000000000001",
+  "correlation_id": "corr-local-invoice-001",
+  "occurred_at": "2026-05-02T12:40:00Z",
+  "producer": "billing-service",
+  "payload": {
+    "invoice_id": "70000000-0000-4000-8000-000000000001",
+    "amount_cents": 2900,
+    "currency": "USD",
+    "failure_reason": "CARD_DECLINED"
+  }
+}

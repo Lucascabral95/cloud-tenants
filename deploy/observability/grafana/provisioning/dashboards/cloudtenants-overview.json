@@ -1,0 +1,20 @@
+{
+  "title": "CloudTenants Overview",
+  "uid": "cloudtenants-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Gateway service info",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 4 },
+      "targets": [
+        {
+          "expr": "cloudtenants_service_info",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

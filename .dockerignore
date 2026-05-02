@@ -1,0 +1,12 @@
+.git
+.github
+.gocache
+node_modules
+.npm-cache
+dist
+.next
+coverage
+*.log
+.env
+secrets
+tmp

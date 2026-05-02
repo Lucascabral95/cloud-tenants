@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package cloudtenants.billing.v1;
+
+option go_package = "github.com/lucas/cloud-tenants/gen/go/cloudtenants/billing/v1;billingv1";
+
+service BillingService {
+  rpc CreateTrialSubscription(CreateTrialSubscriptionRequest) returns (CreateTrialSubscriptionResponse);
+  rpc CancelSubscription(CancelSubscriptionRequest) returns (CancelSubscriptionResponse);
+  rpc CreateUpgradeInvoice(CreateUpgradeInvoiceRequest) returns (CreateUpgradeInvoiceResponse);
+  rpc ProcessPaymentSimulated(ProcessPaymentSimulatedRequest) returns (ProcessPaymentSimulatedResponse);
+  rpc UpdateSubscriptionPlan(UpdateSubscriptionPlanRequest) returns (UpdateSubscriptionPlanResponse);
+}
+
+message CreateTrialSubscriptionRequest {
+  string tenant_id = 1;
+  string plan_code = 2;
+  string idempotency_key = 3;
+}
+
+message CreateTrialSubscriptionResponse {
+  string subscription_id = 1;
+  string status = 2;
+}
+
+message CancelSubscriptionRequest {
+  string tenant_id = 1;
+  string subscription_id = 2;
+  string idempotency_key = 3;
+}
+
+message CancelSubscriptionResponse {
+  string subscription_id = 1;
+  string status = 2;
+}
+
+message CreateUpgradeInvoiceRequest {
+  string tenant_id = 1;
+  string target_plan_code = 2;
+  string requested_by = 3;
+  string idempotency_key = 4;
+}
+
+message CreateUpgradeInvoiceResponse {
+  string invoice_id = 1;
+  string status = 2;
+  int64 amount_cents = 3;
+  string currency = 4;
+}
+
+message ProcessPaymentSimulatedRequest {
+  string tenant_id = 1;
+  string invoice_id = 2;
+  string idempotency_key = 3;
+}
+
+message ProcessPaymentSimulatedResponse {
+  string payment_id = 1;
+  string status = 2;
+}
+
+message UpdateSubscriptionPlanRequest {
+  string tenant_id = 1;
+  string new_plan_code = 2;
+  string changed_by = 3;
+  string idempotency_key = 4;
+}
+
+message UpdateSubscriptionPlanResponse {
+  string subscription_id = 1;
+  string old_plan_code = 2;
+  string new_plan_code = 3;
+  string status = 4;
+}

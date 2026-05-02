@@ -1,0 +1,27 @@
+{
+  "name": "cloudtenants",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "npm@11.6.1",
+  "workspaces": [
+    "apps/web",
+    "apps/auth-service",
+    "apps/billing-service",
+    "apps/saga-orchestrator"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "dev:web": "npm run dev --workspace=@cloudtenants/web",
+    "dev:auth": "npm run start:dev --workspace=@cloudtenants/auth-service",
+    "dev:billing": "npm run start:dev --workspace=@cloudtenants/billing-service",
+    "dev:saga": "npm run start:dev --workspace=@cloudtenants/saga-orchestrator",
+    "prisma:generate": "npm run prisma:generate --workspaces --if-present",
+    "contracts:buf:lint": "buf lint proto"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.50.0",
+    "typescript": "^5.7.0"
+  }
+}
