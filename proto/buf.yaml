@@ -1,8 +1,7 @@
 version: v1
-name: buf.build/cloudtenants/api
 lint:
   use:
-    - DEFAULT
+    - STANDARD
 breaking:
   use:
     - FILE

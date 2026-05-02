@@ -5,8 +5,8 @@ package cloudtenants.saga.v1;
 option go_package = "github.com/lucas/cloud-tenants/gen/go/cloudtenants/saga/v1;sagav1";
 
 service SagaService {
-  rpc StartTenantOnboarding(StartTenantOnboardingRequest) returns (StartSagaResponse);
-  rpc StartPlanUpgrade(StartPlanUpgradeRequest) returns (StartSagaResponse);
+  rpc StartTenantOnboarding(StartTenantOnboardingRequest) returns (StartTenantOnboardingResponse);
+  rpc StartPlanUpgrade(StartPlanUpgradeRequest) returns (StartPlanUpgradeResponse);
   rpc GetSagaStatus(GetSagaStatusRequest) returns (GetSagaStatusResponse);
 }
 
@@ -27,7 +27,12 @@ message StartPlanUpgradeRequest {
   string idempotency_key = 4;
 }
 
-message StartSagaResponse {
+message StartTenantOnboardingResponse {
+  string saga_id = 1;
+  string status = 2;
+}
+
+message StartPlanUpgradeResponse {
   string saga_id = 1;
   string status = 2;
 }

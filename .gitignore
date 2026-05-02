@@ -29,6 +29,7 @@ coverage/
 *.test
 *.prof
 .gocache/
+.tools/
 
 # Node
 node_modules/
@@ -36,11 +37,14 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .npm-cache/
+.buf-cache/
 .next/
 out/
 dist/
 .turbo/
 .vercel/
+gen/
+*.tsbuildinfo
 
 # Prisma
 apps/**/prisma/generated/

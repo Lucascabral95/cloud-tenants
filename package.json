@@ -18,10 +18,11 @@
     "dev:billing": "npm run start:dev --workspace=@cloudtenants/billing-service",
     "dev:saga": "npm run start:dev --workspace=@cloudtenants/saga-orchestrator",
     "prisma:generate": "npm run prisma:generate --workspaces --if-present",
-    "contracts:buf:lint": "buf lint proto"
+    "contracts:buf:lint": "npm exec -- buf lint proto"
   },
   "devDependencies": {
     "@bufbuild/buf": "^1.50.0",
+    "@bufbuild/protoc-gen-es": "^2.12.0",
     "typescript": "^5.7.0"
   }
 }

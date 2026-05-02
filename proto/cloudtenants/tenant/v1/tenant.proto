@@ -6,12 +6,12 @@ option go_package = "github.com/lucas/cloud-tenants/gen/go/cloudtenants/tenant/v
 
 service TenantService {
   rpc CreateTenant(CreateTenantRequest) returns (CreateTenantResponse);
-  rpc ActivateTenant(ActivateTenantRequest) returns (TenantResponse);
-  rpc CancelTenant(CancelTenantRequest) returns (TenantResponse);
-  rpc MarkOnboardingFailed(MarkOnboardingFailedRequest) returns (TenantResponse);
-  rpc SuspendTenant(SuspendTenantRequest) returns (TenantResponse);
-  rpc ReactivateTenant(ReactivateTenantRequest) returns (TenantResponse);
-  rpc GetTenant(GetTenantRequest) returns (TenantResponse);
+  rpc ActivateTenant(ActivateTenantRequest) returns (ActivateTenantResponse);
+  rpc CancelTenant(CancelTenantRequest) returns (CancelTenantResponse);
+  rpc MarkOnboardingFailed(MarkOnboardingFailedRequest) returns (MarkOnboardingFailedResponse);
+  rpc SuspendTenant(SuspendTenantRequest) returns (SuspendTenantResponse);
+  rpc ReactivateTenant(ReactivateTenantRequest) returns (ReactivateTenantResponse);
+  rpc GetTenant(GetTenantRequest) returns (GetTenantResponse);
 }
 
 message CreateTenantRequest {
@@ -56,7 +56,31 @@ message GetTenantRequest {
   string tenant_id = 1;
 }
 
-message TenantResponse {
+message ActivateTenantResponse {
+  Tenant tenant = 1;
+}
+
+message CancelTenantResponse {
+  Tenant tenant = 1;
+}
+
+message MarkOnboardingFailedResponse {
+  Tenant tenant = 1;
+}
+
+message SuspendTenantResponse {
+  Tenant tenant = 1;
+}
+
+message ReactivateTenantResponse {
+  Tenant tenant = 1;
+}
+
+message GetTenantResponse {
+  Tenant tenant = 1;
+}
+
+message Tenant {
   string tenant_id = 1;
   string name = 2;
   string slug = 3;
