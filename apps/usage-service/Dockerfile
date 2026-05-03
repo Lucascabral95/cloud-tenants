@@ -11,4 +11,5 @@ FROM alpine:3.21
 RUN adduser -D -g "" cloudtenants
 USER cloudtenants
 COPY --from=build /out/usage-service /usr/local/bin/usage-service
+EXPOSE 8083
 ENTRYPOINT ["usage-service"]

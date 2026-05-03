@@ -1,6 +1,179 @@
 name: cloudtenants
 
 services:
+  web:
+    build:
+      context: ../../apps/web
+      dockerfile: Dockerfile
+    container_name: cloudtenants-web
+    environment:
+      NEXT_PUBLIC_GATEWAY_URL: http://localhost:8080/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - gateway
+
+  gateway:
+    build:
+      context: ../../apps/gateway
+      dockerfile: Dockerfile
+    container_name: cloudtenants-gateway
+    environment:
+      GATEWAY_HTTP_ADDR: :8080
+      AUTH_GRPC_ADDR: auth-service:50051
+      TENANT_GRPC_ADDR: tenant-service:50052
+      BILLING_GRPC_ADDR: billing-service:50053
+      USAGE_GRPC_ADDR: usage-service:50054
+      PROJECT_GRPC_ADDR: project-service:50055
+      AUDIT_GRPC_ADDR: audit-service:50056
+      SAGA_GRPC_ADDR: saga-orchestrator:50057
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://cloudtenants:cloudtenants@rabbitmq:5672/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  auth-service:
+    build:
+      context: ../../apps/auth-service
+      dockerfile: Dockerfile
+    container_name: cloudtenants-auth-service
+    environment:
+      AUTH_HTTP_PORT: 3002
+      AUTH_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/auth_db?schema=public
+      RABBITMQ_URL: amqp://cloudtenants:cloudtenants@rabbitmq:5672/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    ports:
+      - "3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  billing-service:
+    build:
+      context: ../../apps/billing-service
+      dockerfile: Dockerfile
+    container_name: cloudtenants-billing-service
+    environment:
+      BILLING_HTTP_PORT: 3003
+      BILLING_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/billing_db?schema=public
+      RABBITMQ_URL: amqp://cloudtenants:cloudtenants@rabbitmq:5672/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    ports:
+      - "3003:3003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  saga-orchestrator:
+    build:
+      context: ../../apps/saga-orchestrator
+      dockerfile: Dockerfile
+    container_name: cloudtenants-saga-orchestrator
+    environment:
+      SAGA_HTTP_PORT: 3004
+      ORCHESTRATOR_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/orchestrator_db?schema=public
+      TENANT_GRPC_ADDR: tenant-service:50052
+      AUTH_GRPC_ADDR: auth-service:50051
+      BILLING_GRPC_ADDR: billing-service:50053
+      USAGE_GRPC_ADDR: usage-service:50054
+      RABBITMQ_URL: amqp://cloudtenants:cloudtenants@rabbitmq:5672/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    ports:
+      - "3004:3004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  tenant-service:
+    build:
+      context: ../../apps/tenant-service
+      dockerfile: Dockerfile
+    container_name: cloudtenants-tenant-service
+    environment:
+      TENANT_HTTP_ADDR: :8082
+      TENANT_GRPC_ADDR: :50052
+      TENANT_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/tenant_db?sslmode=disable
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  usage-service:
+    build:
+      context: ../../apps/usage-service
+      dockerfile: Dockerfile
+    container_name: cloudtenants-usage-service
+    environment:
+      USAGE_HTTP_ADDR: :8083
+      USAGE_GRPC_ADDR: :50054
+      USAGE_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/usage_db?sslmode=disable
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://cloudtenants:cloudtenants@rabbitmq:5672/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    ports:
+      - "8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  project-service:
+    build:
+      context: ../../apps/project-service
+      dockerfile: Dockerfile
+    container_name: cloudtenants-project-service
+    environment:
+      PROJECT_HTTP_ADDR: :8084
+      PROJECT_GRPC_ADDR: :50055
+      PROJECT_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/project_db?sslmode=disable
+      RABBITMQ_URL: amqp://cloudtenants:cloudtenants@rabbitmq:5672/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  audit-service:
+    build:
+      context: ../../apps/audit-service
+      dockerfile: Dockerfile
+    container_name: cloudtenants-audit-service
+    environment:
+      AUDIT_HTTP_ADDR: :8085
+      AUDIT_GRPC_ADDR: :50056
+      AUDIT_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/audit_db?sslmode=disable
+      RABBITMQ_URL: amqp://cloudtenants:cloudtenants@rabbitmq:5672/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    ports:
+      - "8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
   postgres:
     image: postgres:17-alpine
     container_name: cloudtenants-postgres
@@ -33,12 +206,17 @@ services:
   rabbitmq:
     image: rabbitmq:4-management-alpine
     container_name: cloudtenants-rabbitmq
+    hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: cloudtenants
       RABBITMQ_DEFAULT_PASS: cloudtenants
+      RABBITMQ_ERLANG_COOKIE: cloudtenants-local-cookie
+      RABBITMQ_NODENAME: rabbit@rabbitmq
     ports:
       - "5672:5672"
       - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 10s
@@ -89,4 +267,5 @@ services:
 
 volumes:
   postgres-data:
+  rabbitmq-data:
   grafana-data:

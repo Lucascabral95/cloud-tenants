@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+dist
+coverage
+*.log
+*.tsbuildinfo
+.env
+.env.*
+.npm-cache
+.cache
+test-results
+playwright-report
