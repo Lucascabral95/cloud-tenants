@@ -1,0 +1,53 @@
+import { Injectable } from "@nestjs/common";
+import { DatabaseService } from "../../../../infrastructure/database/database.service";
+import { DatabaseExecutor } from "../../../../infrastructure/database/database.types";
+import { BillingInvoice, InvoiceRow, mapInvoiceRow } from "./billing.mapper";
+import { INSERT_INVOICE_SQL } from "./billing.queries";
+import { translateBillingStorageError } from "./billing.errors";
+
+@Injectable()
+export class InvoicesRepository {
+  constructor(private readonly databaseService: DatabaseService) {}
+
+  async createInvoice(
+    input: {
+      tenantId: string;
+      subscriptionId: string;
+      number: string;
+      currency: string;
+      status: string;
+      amountCents: number;
+      subtotalCents: number;
+      taxCents: number;
+      totalCents: number;
+      dueAt: Date | null;
+      paidAt: Date | null;
+    },
+    executor: DatabaseExecutor
+  ): Promise<BillingInvoice> {
+    try {
+      const result = await this.databaseService.query<InvoiceRow>(
+        "billing.invoices.insert",
+        INSERT_INVOICE_SQL,
+        [
+          input.tenantId,
+          input.subscriptionId,
+          input.number,
+          input.currency,
+          input.status,
+          input.amountCents,
+          input.subtotalCents,
+          input.taxCents,
+          input.totalCents,
+          input.dueAt,
+          input.paidAt
+        ],
+        executor
+      );
+
+      return mapInvoiceRow(result.rows[0]);
+    } catch (error) {
+      throw translateBillingStorageError(error);
+    }
+  }
+}

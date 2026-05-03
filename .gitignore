@@ -47,10 +47,6 @@ dist/
 gen/
 *.tsbuildinfo
 
-# Prisma
-apps/**/prisma/generated/
-apps/**/src/infrastructure/prisma/generated/
-
 # Build outputs and local data
 .docker/
 .cache/

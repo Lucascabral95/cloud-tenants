@@ -7,13 +7,13 @@ export BUILDX_NO_DEFAULT_ATTESTATIONS := 1
 	dev dev-up dev-build-up dev-recreate-web dev-recreate-nest dev-down dev-restart dev-reset dev-ps dev-logs rabbitmq-reset docker-config docker-build docker-build-web docker-build-web-no-cache docker-build-nest docker-build-nest-no-cache docker-build-no-cache infra-up infra-down \
 	go-test go-build gateway-run tenant-run usage-run project-run audit-run \
 	node-test node-lint node-build web-dev auth-dev billing-dev saga-dev \
-	proto-lint proto-generate proto-generate-ts prisma-generate db-migrate \
+	proto-lint proto-generate proto-generate-ts db-migrate db-migrate-auth db-migrate-tenant db-migrate-billing db-migrate-usage db-migrate-project db-migrate-audit db-migrate-saga db-migrate-notification \
 	tf-fmt tf-init tf-validate deploy-plan deploy-apply
 
 help:
 	@echo "CloudTenants commands:"
 	@echo "  make doctor            Show required tool versions"
-	@echo "  make install           Install npm dependencies and generate Prisma clients"
+	@echo "  make install           Install npm dependencies"
 	@echo "  make lint              Run TypeScript and protobuf lint checks"
 	@echo "  make build             Build TypeScript workspaces and Go services"
 	@echo "  make test              Run Go and TypeScript tests"
@@ -58,8 +58,15 @@ help:
 	@echo "  make proto-lint        Lint protobuf contracts with Buf"
 	@echo "  make proto-generate    Generate Go protobuf clients"
 	@echo "  make proto-generate-ts Generate TypeScript protobuf clients"
-	@echo "  make prisma-generate   Generate Prisma clients"
-	@echo "  make db-migrate        Run database migrations placeholder"
+	@echo "  make db-migrate        Run database migrations for all services"
+	@echo "  make db-migrate-auth   Run Auth service migrations"
+	@echo "  make db-migrate-tenant Run Tenant service migrations"
+	@echo "  make db-migrate-billing Run Billing service migrations"
+	@echo "  make db-migrate-usage  Run Usage service migrations"
+	@echo "  make db-migrate-project Run Project service migrations"
+	@echo "  make db-migrate-audit  Run Audit service migrations"
+	@echo "  make db-migrate-saga   Run Saga Orchestrator migrations"
+	@echo "  make db-migrate-notification Run Notification service migrations"
 	@echo ""
 	@echo "Deployment:"
 	@echo "  make tf-fmt            Format Terraform files"
@@ -82,7 +89,6 @@ doctor:
 
 install:
 	npm install
-	npm run prisma:generate
 
 lint: node-lint proto-lint
 
@@ -199,11 +205,32 @@ proto-generate:
 proto-generate-ts:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/proto/generate-ts.ps1
 
-prisma-generate:
-	npm run prisma:generate
-
 db-migrate:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1
+
+db-migrate-auth:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service auth
+
+db-migrate-tenant:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service tenant
+
+db-migrate-billing:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service billing
+
+db-migrate-usage:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service usage
+
+db-migrate-project:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service project
+
+db-migrate-audit:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service audit
+
+db-migrate-saga:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service saga
+
+db-migrate-notification:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service notification
 
 tf-fmt:
 	terraform -chdir=infra/terraform fmt -recursive

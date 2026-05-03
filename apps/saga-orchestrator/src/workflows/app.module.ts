@@ -1,9 +1,28 @@
 import { Module } from "@nestjs/common";
-import { PrismaService } from "../infrastructure/prisma/prisma.service";
+import { DatabaseModule } from "../infrastructure/database/database.module";
+import { IdempotencyRepository } from "./infrastructure/postgres/idempotency.repository";
+import { OutboxRepository } from "./infrastructure/postgres/outbox.repository";
+import { SagaAttemptsRepository } from "./infrastructure/postgres/saga-attempts.repository";
+import { SagaCompensationsRepository } from "./infrastructure/postgres/saga-compensations.repository";
+import { SagaEventsRepository } from "./infrastructure/postgres/saga-events.repository";
+import { SagaInstancesRepository } from "./infrastructure/postgres/saga-instances.repository";
+import { SagaStepsRepository } from "./infrastructure/postgres/saga-steps.repository";
+import { SagaTimeoutsRepository } from "./infrastructure/postgres/saga-timeouts.repository";
 import { TenantOnboardingWorkflow } from "./tenant-onboarding.workflow";
 
 @Module({
-  providers: [PrismaService, TenantOnboardingWorkflow],
+  imports: [DatabaseModule],
+  providers: [
+    TenantOnboardingWorkflow,
+    SagaInstancesRepository,
+    SagaStepsRepository,
+    SagaAttemptsRepository,
+    SagaCompensationsRepository,
+    SagaTimeoutsRepository,
+    SagaEventsRepository,
+    IdempotencyRepository,
+    OutboxRepository
+  ],
   exports: [TenantOnboardingWorkflow]
 })
 export class AppModule {}

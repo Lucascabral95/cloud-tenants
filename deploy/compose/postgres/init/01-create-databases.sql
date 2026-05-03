@@ -5,3 +5,4 @@ CREATE DATABASE usage_db;
 CREATE DATABASE project_db;
 CREATE DATABASE audit_db;
 CREATE DATABASE orchestrator_db;
+CREATE DATABASE notification_db;

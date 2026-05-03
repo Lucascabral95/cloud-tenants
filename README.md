@@ -86,6 +86,69 @@ apps/web/src/
 
 Every internal request must propagate `x-correlation-id`, `x-request-id`, `x-tenant-id`, and `x-user-id` when available. Critical commands carry an `idempotency_key`.
 
+## Data Ownership
+
+CloudTenants uses database-per-service with strict ownership boundaries.
+
+- `auth_db`: users, credentials, refresh sessions, memberships, roles, invitations, auth outbox and idempotency.
+- `tenant_db`: tenants, settings, lifecycle history, domains, tenant metadata and reliability tables.
+- `billing_db`: plans, limits, features, subscriptions, invoices, payments, webhooks, billing outbox and idempotency.
+- `usage_db`: quota rules, tenant limits, counters, usage events, rate rules, snapshots and reliability tables.
+- `project_db`: projects, members, activity, labels, local limit cache and reliability tables.
+- `audit_db`: append-only audit logs, exports, retention policies and ingestion failures.
+- `orchestrator_db`: saga instances, saga steps, retries, compensations, timeouts, events and reliability tables.
+- `notification_db`: reserved for phase 2 notification templates, preferences, deliveries and deduplication rules.
+
+No service is allowed to read or write another service database directly. Cross-service references are logical IDs, not cross-database foreign keys.
+
+## Database Migrations
+
+Persistence is SQL-first. Every service owns its migrations under `apps/<service>/migrations`. NestJS services use raw SQL over PostgreSQL through a thin `pg`-based infrastructure layer, without ORM or query builder.
+
+Migration layout:
+
+```text
+apps/<service>/migrations/
+  000001_extensions.sql
+  000002_core_schema.sql
+  000003_reliability_schema.sql
+  ...
+```
+
+The migration runner stores applied versions in `schema_migrations` inside each database and verifies file checksums before reusing an existing version.
+
+Useful commands:
+
+```powershell
+make db-migrate
+make db-migrate-auth
+make db-migrate-tenant
+make db-migrate-billing
+make db-migrate-usage
+make db-migrate-project
+make db-migrate-audit
+make db-migrate-saga
+make db-migrate-notification
+```
+
+Recommended local flow:
+
+```powershell
+make infra-up
+make db-migrate
+npm install
+```
+
+The current schema includes:
+
+- Auth: RBAC catalog, refresh session rotation metadata, invitations, auth domain events, outbox, inbox and idempotency.
+- Tenant: tenant settings, lifecycle events, domains, metadata, outbox, inbox and idempotency.
+- Billing: plan limits, plan features, subscription history, invoice lines, payment attempts, outbox, inbox and idempotency.
+- Usage: quota rules, tenant plan limits, usage events, rate overrides, notification cooldowns, outbox, inbox and idempotency.
+- Project: labels, workflow snapshots, local plan limit cache, outbox, inbox and idempotency.
+- Audit: retention policies, export requests and ingestion failure tracking.
+- Saga: step attempts, compensations, timeouts, saga events, outbox, inbox and idempotency.
+
 ## Local Infrastructure
 
 Copy `.env.example` to `.env`, then start infrastructure:
@@ -113,6 +176,7 @@ make dev-build-up              # Build images and start the full local Docker st
 make dev-down                  # Stop the local Docker stack
 make dev-reset                 # Stop stack and remove compose volumes
 make infra-up                  # Start infrastructure services only
+make db-migrate                # Apply all service migrations
 make docker-build-web          # Build only the Next.js web image
 make dev-recreate-web          # Recreate only the Next.js web container
 make docker-build-nest         # Build Auth, Billing and Saga images
@@ -139,12 +203,18 @@ When Node dependencies are installed with npm:
 
 ```powershell
 npm install
-npm run prisma:generate
 npm run test --workspaces --if-present
 npm run lint --workspaces --if-present
 ```
 
-`npm install` runs Prisma generation automatically in normal environments. The explicit `npm run prisma:generate` command is useful after editing a service `schema.prisma` or when dependencies were installed with scripts disabled.
+Migration validation:
+
+```powershell
+make db-migrate
+npm run lint --workspace=@cloudtenants/auth-service
+npm run lint --workspace=@cloudtenants/billing-service
+npm run lint --workspace=@cloudtenants/saga-orchestrator
+```
 
 Frontend-only validation:
 
@@ -155,8 +225,6 @@ npm run test --workspace=@cloudtenants/web
 
 On some Windows environments, `next build` can fail before compilation with `spawn EPERM` when Next.js starts its build worker. In that case, `tsc --noEmit` is still the primary code validation signal until local permissions are fixed.
 
-NestJS services generate Prisma clients into service-local paths. Their Dockerfiles verify the generated client exists in `dist/infrastructure/prisma/generated/client` so containers fail during build instead of failing at runtime.
-
 ## Technical Decisions
 
 Initial ADRs are stored in `docs/adr`:
@@ -164,6 +232,7 @@ Initial ADRs are stored in `docs/adr`:
 - ADR-001: REST at the edge and gRPC internally.
 - ADR-002: Database per service.
 - ADR-003: Orchestrated saga for tenant onboarding.
+- ADR-004: Raw SQL over ORM in NestJS services.
 
 ## Roadmap
 
