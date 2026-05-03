@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+src/infrastructure/prisma/generated
+*.log
+*.tsbuildinfo
+.env
+.env.*
+.npm-cache
+.cache
+test-results
+*.test

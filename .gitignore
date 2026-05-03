@@ -27,6 +27,7 @@ bin/
 coverage.out
 coverage/
 *.test
+*.exe
 *.prof
 .gocache/
 .tools/

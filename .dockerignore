@@ -1,12 +1,77 @@
+# Git and editor metadata
 .git
 .github
-.gocache
-node_modules
-.npm-cache
-dist
-.next
-coverage
-*.log
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment and secrets
 .env
+.env.*
+!.env.example
 secrets
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Dependencies
+node_modules
+apps/**/node_modules
+
+# Local caches
+.npm-cache
+.gocache
+.buf-cache
+.tools
+.cache
+.docker
+.appdata
+.corepack
+.home
+.localappdata
+
+# Build outputs
+dist
+apps/**/dist
+.next
+apps/**/.next
+out
+apps/**/out
+gen
+bin
+*.exe
+*.test
+*.prof
+*.tsbuildinfo
+
+# Generated clients
+apps/**/prisma/generated
+apps/**/src/infrastructure/prisma/generated
+
+# Test artifacts and logs
+coverage
+apps/**/coverage
+test-results
+playwright-report
+junit.xml
+coverage-final.json
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local data and temp files
 tmp
+temp
+
+# Terraform local state
+infra/**/.terraform
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+crash.log
+crash.*.log
