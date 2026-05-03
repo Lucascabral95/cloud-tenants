@@ -17,9 +17,9 @@ export function useLoginForm() {
   const form = useForm<LoginFormValues>({
     resolver: createZodResolver(loginSchema),
     defaultValues: {
-      email: "owner@acme.test",
-      password: "CloudTenants123",
-      tenant_slug: "acme"
+      email: "",
+      password: "",
+      tenant_slug: ""
     }
   });
 

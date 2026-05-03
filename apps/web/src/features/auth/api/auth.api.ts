@@ -1,5 +1,5 @@
 import { apiFetch } from "@/shared/api/client";
-import type { LoginRequest, RegisterCompanyRequest, RegisterCompanyResponse, Session } from "../types";
+import type { LoginRequest, OnboardingStatusResponse, RegisterCompanyRequest, RegisterCompanyResponse, Session } from "../types";
 
 export async function login(input: LoginRequest) {
   return apiFetch<Session>("/api/auth/login", {
@@ -12,6 +12,12 @@ export async function registerCompany(input: RegisterCompanyRequest) {
   return apiFetch<RegisterCompanyResponse>("/api/auth/register", {
     method: "POST",
     body: JSON.stringify(input)
+  });
+}
+
+export async function getOnboardingStatus(sagaId: string) {
+  return apiFetch<OnboardingStatusResponse>(`/api/auth/register/status/${sagaId}`, {
+    method: "GET"
   });
 }
 

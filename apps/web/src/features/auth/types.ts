@@ -37,6 +37,20 @@ export type RegisterCompanyRequest = {
 
 export type RegisterCompanyResponse = {
   saga_id: string;
-  status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "COMPENSATING" | "COMPENSATED" | "COMPENSATION_FAILED";
+  status: SagaStatus;
   source: SessionSource;
+};
+
+export type SagaStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "COMPENSATING" | "COMPENSATED" | "COMPENSATION_FAILED";
+
+export type OnboardingStatusResponse = {
+  saga_id: string;
+  saga_type: string;
+  status: SagaStatus;
+  steps: Array<{
+    name: string;
+    status: string;
+    attempts: number;
+    error_message: string;
+  }>;
 };

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/shared/config/env";
 
 export const sessionCookieName = "ct_access_token";
+export const refreshCookieName = "ct_refresh_token";
 
 export type GatewayError = {
   code: string;
@@ -22,6 +23,10 @@ export async function gatewayFetch(path: string, init?: RequestInit) {
 
 export function getToken(request: NextRequest) {
   return request.cookies.get(sessionCookieName)?.value ?? null;
+}
+
+export function getRefreshToken(request: NextRequest) {
+  return request.cookies.get(refreshCookieName)?.value ?? null;
 }
 
 export function isDemoToken(token: string | null) {
@@ -57,8 +62,25 @@ export function setSessionCookie(response: NextResponse, token: string) {
   });
 }
 
+export function setRefreshCookie(response: NextResponse, token: string) {
+  response.cookies.set(refreshCookieName, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7
+  });
+}
+
 export function clearSessionCookie(response: NextResponse) {
   response.cookies.set(sessionCookieName, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0
+  });
+  response.cookies.set(refreshCookieName, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

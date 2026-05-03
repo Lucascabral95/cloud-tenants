@@ -4,9 +4,11 @@ describe("AuthService", () => {
   it("rejects empty owner user commands", async () => {
     const service = new AuthService(
       createUnitOfWorkMock(),
+      createDatabaseServiceMock(),
       createUsersRepositoryMock(),
       createCredentialsRepositoryMock(),
       createTenantMembershipsRepositoryMock(),
+      createRefreshSessionsRepositoryMock(),
       createIdempotencyRepositoryMock(),
       createOutboxRepositoryMock()
     );
@@ -40,9 +42,11 @@ describe("AuthService", () => {
     const outboxRepository = createOutboxRepositoryMock();
     const service = new AuthService(
       unitOfWork,
+      createDatabaseServiceMock(),
       usersRepository,
       credentialsRepository,
       membershipsRepository,
+      createRefreshSessionsRepositoryMock(),
       idempotencyRepository,
       outboxRepository
     );
@@ -73,6 +77,13 @@ function createUnitOfWorkMock() {
   } as any;
 }
 
+function createDatabaseServiceMock() {
+  return {
+    query: jest.fn(),
+    getPool: jest.fn()
+  } as any;
+}
+
 function createUsersRepositoryMock(overrides: Record<string, unknown> = {}) {
   return {
     createUser: jest.fn(),
@@ -97,6 +108,13 @@ function createTenantMembershipsRepositoryMock() {
       createdAt: new Date(),
       updatedAt: new Date()
     })
+  } as any;
+}
+
+function createRefreshSessionsRepositoryMock() {
+  return {
+    createSession: jest.fn(),
+    findActiveByTokenHash: jest.fn()
   } as any;
 }
 
