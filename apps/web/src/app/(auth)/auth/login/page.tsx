@@ -3,7 +3,7 @@ import { LoginForm } from "@/features/auth/components/login-form";
 
 export default function LoginPage() {
   return (
-    <AuthShell title="Sign in" subtitle="Access your workspace, projects, billing and usage controls.">
+    <AuthShell title="Tu espacio de trabajo con CloudTenants" subtitle="Inicia sesion en tu cuenta para gestionar proyectos, consumo y billing.">
       <LoginForm />
     </AuthShell>
   );

@@ -25,9 +25,9 @@ export function useRegisterCompanyForm() {
 
   const mutation = useMutation({
     mutationFn: registerCompany,
-    onSuccess: () => {
+    onSuccess: (response) => {
       form.reset();
-      window.setTimeout(() => router.replace("/auth/login"), 900);
+      router.replace(`/auth/register/status?saga_id=${response.saga_id}`);
     },
     onError: (error) => {
       form.setError("root", {

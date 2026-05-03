@@ -3,7 +3,7 @@ import { RegisterCompanyForm } from "@/features/auth/components/register-company
 
 export default function RegisterPage() {
   return (
-    <AuthShell title="Create company workspace" subtitle="Start tenant onboarding and create the owner account.">
+    <AuthShell title="Crea tu workspace" subtitle="Configura tu empresa, tu owner y el primer plan del tenant.">
       <RegisterCompanyForm />
     </AuthShell>
   );

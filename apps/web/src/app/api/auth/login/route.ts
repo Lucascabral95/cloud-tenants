@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { loginSchema } from "@/features/auth/schemas/auth.schemas";
-import type { Session, User } from "@/features/auth/types";
-import { demoAccessToken, demoSession } from "@/shared/api/demo-data";
-import { gatewayFetch, jsonError, readJson, setSessionCookie, shouldUseDemoFallback } from "../../_lib/gateway";
+import type { Session, Tenant, User } from "@/features/auth/types";
+import type { GatewayError } from "../../_lib/gateway";
+import { gatewayFetch, jsonError, readJson, setRefreshCookie, setSessionCookie, shouldUseDemoFallback } from "../../_lib/gateway";
 
 type GatewayLoginResponse = {
   access_token: string;
+  refresh_token: string;
   user: User;
+  tenant: Tenant;
+  roles: string[];
 };
 
 export async function POST(request: Request) {
@@ -27,21 +30,22 @@ export async function POST(request: Request) {
       const session: Session = {
         source: "api",
         user: loginResponse.user,
-        tenant: {
-          id: "00000000-0000-4000-8000-000000000010",
-          slug: payload.data.tenant_slug,
-          name: payload.data.tenant_slug,
-          status: "ACTIVE"
-        },
-        roles: ["OWNER"]
+        tenant: loginResponse.tenant,
+        roles: loginResponse.roles
       };
       const response = NextResponse.json(session);
       setSessionCookie(response, loginResponse.access_token);
+      setRefreshCookie(response, loginResponse.refresh_token);
       return response;
     }
 
     if (!shouldUseDemoFallback(gatewayResponse.status)) {
-      return jsonError(gatewayResponse.status, "LOGIN_FAILED", "Email, workspace or password is invalid.");
+      const gatewayError = await readJson<GatewayError>(gatewayResponse).catch(() => null);
+      return jsonError(
+        gatewayResponse.status,
+        gatewayError?.code ?? "LOGIN_FAILED",
+        gatewayError?.message ?? "Email, workspace or password is invalid."
+      );
     }
   } catch {
     if (!shouldUseDemoFallback()) {
@@ -49,7 +53,5 @@ export async function POST(request: Request) {
     }
   }
 
-  const response = NextResponse.json(demoSession);
-  setSessionCookie(response, demoAccessToken);
-  return response;
+  return jsonError(503, "GATEWAY_UNAVAILABLE", "Authentication service is unavailable.");
 }

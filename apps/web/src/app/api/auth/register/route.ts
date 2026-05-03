@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { registerCompanySchema } from "@/features/auth/schemas/auth.schemas";
 import type { RegisterCompanyResponse } from "@/features/auth/types";
 import { createIdempotencyKey } from "@/shared/api/idempotency";
+import type { GatewayError } from "../../_lib/gateway";
 import { gatewayFetch, jsonError, readJson, shouldUseDemoFallback } from "../../_lib/gateway";
 
 export async function POST(request: Request) {
@@ -26,7 +27,12 @@ export async function POST(request: Request) {
     }
 
     if (!shouldUseDemoFallback(gatewayResponse.status)) {
-      return jsonError(gatewayResponse.status, "REGISTER_FAILED", "Company registration could not be completed.");
+      const gatewayError = await readJson<GatewayError>(gatewayResponse).catch(() => null);
+      return jsonError(
+        gatewayResponse.status,
+        gatewayError?.code ?? "REGISTER_FAILED",
+        gatewayError?.message ?? "Company registration could not be completed."
+      );
     }
   } catch {
     if (!shouldUseDemoFallback()) {
@@ -34,9 +40,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({
-    saga_id: crypto.randomUUID(),
-    status: "RUNNING",
-    source: "demo"
-  });
+  return jsonError(503, "GATEWAY_UNAVAILABLE", "Registration service is unavailable.");
 }
