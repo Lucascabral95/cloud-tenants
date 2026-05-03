@@ -1,10 +1,26 @@
 import { Module } from "@nestjs/common";
 import { BillingGrpcController } from "../../grpc/billing.grpc.controller";
+import { IdempotencyRepository } from "./infrastructure/postgres/idempotency.repository";
+import { InvoicesRepository } from "./infrastructure/postgres/invoices.repository";
+import { OutboxRepository } from "./infrastructure/postgres/outbox.repository";
+import { PaymentsRepository } from "./infrastructure/postgres/payments.repository";
+import { PlansRepository } from "./infrastructure/postgres/plans.repository";
+import { SubscriptionsRepository } from "./infrastructure/postgres/subscriptions.repository";
+import { WebhookEventsRepository } from "./infrastructure/postgres/webhook-events.repository";
 import { BillingService } from "./billing.service";
 
 @Module({
   controllers: [BillingGrpcController],
-  providers: [BillingService],
+  providers: [
+    BillingService,
+    PlansRepository,
+    SubscriptionsRepository,
+    InvoicesRepository,
+    PaymentsRepository,
+    WebhookEventsRepository,
+    IdempotencyRepository,
+    OutboxRepository
+  ],
   exports: [BillingService]
 })
 export class BillingModule {}

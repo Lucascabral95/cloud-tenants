@@ -1,0 +1,1 @@
+export const DATABASE_POOL = Symbol("BILLING_DATABASE_POOL");

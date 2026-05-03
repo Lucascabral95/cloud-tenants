@@ -1,4 +1,6 @@
-CREATE TABLE quota_rules (
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE IF NOT EXISTS quota_rules (
   id UUID PRIMARY KEY,
   plan_code TEXT NOT NULL,
   metric TEXT NOT NULL,
@@ -7,7 +9,7 @@ CREATE TABLE quota_rules (
   UNIQUE (plan_code, metric)
 );
 
-CREATE TABLE tenant_plan_limits (
+CREATE TABLE IF NOT EXISTS tenant_plan_limits (
   tenant_id UUID NOT NULL,
   metric TEXT NOT NULL,
   limit_value BIGINT NOT NULL,
@@ -16,7 +18,7 @@ CREATE TABLE tenant_plan_limits (
   PRIMARY KEY (tenant_id, metric)
 );
 
-CREATE TABLE tenant_usage_counters (
+CREATE TABLE IF NOT EXISTS tenant_usage_counters (
   tenant_id UUID NOT NULL,
   metric TEXT NOT NULL,
   period TEXT NOT NULL,
@@ -25,7 +27,7 @@ CREATE TABLE tenant_usage_counters (
   PRIMARY KEY (tenant_id, metric, period)
 );
 
-CREATE TABLE monthly_usage_snapshots (
+CREATE TABLE IF NOT EXISTS monthly_usage_snapshots (
   id UUID PRIMARY KEY,
   tenant_id UUID NOT NULL,
   metric TEXT NOT NULL,

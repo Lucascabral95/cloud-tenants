@@ -1,4 +1,117 @@
+param(
+  [ValidateSet("all", "auth", "tenant", "billing", "usage", "project", "audit", "saga", "notification")]
+  [string] $Service = "all"
+)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-Write-Host "Database migration runner is service-specific and will be added with each persistence implementation."
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$composeFile = Join-Path $repoRoot "deploy\compose\docker-compose.yml"
+$postgresUser = if ($env:POSTGRES_USER) { $env:POSTGRES_USER } else { "cloudtenants" }
+$postgresPassword = if ($env:POSTGRES_PASSWORD) { $env:POSTGRES_PASSWORD } else { "cloudtenants" }
+
+$services = @(
+  @{ Name = "auth"; Database = "auth_db"; MigrationsPath = Join-Path $repoRoot "apps\auth-service\migrations" },
+  @{ Name = "tenant"; Database = "tenant_db"; MigrationsPath = Join-Path $repoRoot "apps\tenant-service\migrations" },
+  @{ Name = "billing"; Database = "billing_db"; MigrationsPath = Join-Path $repoRoot "apps\billing-service\migrations" },
+  @{ Name = "usage"; Database = "usage_db"; MigrationsPath = Join-Path $repoRoot "apps\usage-service\migrations" },
+  @{ Name = "project"; Database = "project_db"; MigrationsPath = Join-Path $repoRoot "apps\project-service\migrations" },
+  @{ Name = "audit"; Database = "audit_db"; MigrationsPath = Join-Path $repoRoot "apps\audit-service\migrations" },
+  @{ Name = "saga"; Database = "orchestrator_db"; MigrationsPath = Join-Path $repoRoot "apps\saga-orchestrator\migrations" },
+  @{ Name = "notification"; Database = "notification_db"; MigrationsPath = Join-Path $repoRoot "apps\notification-service\migrations" }
+)
+
+if ($Service -ne "all") {
+  $services = $services | Where-Object { $_.Name -eq $Service }
+}
+
+function Invoke-PsqlCommand {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string] $Database,
+    [Parameter(Mandatory = $true)]
+    [string] $Sql
+  )
+
+  $output = & docker compose -f $composeFile exec -T -e "PGPASSWORD=$postgresPassword" postgres `
+    psql -v ON_ERROR_STOP=1 -U $postgresUser -d $Database -tAc $Sql 2>&1
+
+  if ($LASTEXITCODE -ne 0) {
+    throw "psql command failed for database '$Database'.`n$($output -join "`n")"
+  }
+
+  return ($output -join "`n").Trim()
+}
+
+function Invoke-PsqlFile {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string] $Database,
+    [Parameter(Mandatory = $true)]
+    [string] $FilePath
+  )
+
+  $sql = Get-Content -Raw -LiteralPath $FilePath
+  $output = $sql | & docker compose -f $composeFile exec -T -e "PGPASSWORD=$postgresPassword" postgres `
+    psql -v ON_ERROR_STOP=1 -U $postgresUser -d $Database 2>&1
+
+  if ($LASTEXITCODE -ne 0) {
+    throw "psql file execution failed for '$FilePath' on database '$Database'.`n$($output -join "`n")"
+  }
+}
+
+function Ensure-MigrationsTable {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string] $Database
+  )
+
+  $sql = @"
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version TEXT PRIMARY KEY,
+  checksum TEXT NOT NULL,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"@
+
+  [void] (Invoke-PsqlCommand -Database $Database -Sql $sql)
+}
+
+foreach ($serviceConfig in $services) {
+  $migrationsPath = $serviceConfig.MigrationsPath
+  if (-not (Test-Path -LiteralPath $migrationsPath)) {
+    Write-Host "Skipping $($serviceConfig.Name): migrations path not found."
+    continue
+  }
+
+  $migrationFiles = Get-ChildItem -LiteralPath $migrationsPath -File | Sort-Object Name
+  if ($migrationFiles.Count -eq 0) {
+    Write-Host "Skipping $($serviceConfig.Name): no migration files."
+    continue
+  }
+
+  Write-Host "Migrating $($serviceConfig.Name) -> $($serviceConfig.Database)"
+  Ensure-MigrationsTable -Database $serviceConfig.Database
+
+  foreach ($migrationFile in $migrationFiles) {
+    $version = $migrationFile.Name
+    $checksum = (Get-FileHash -LiteralPath $migrationFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    $currentChecksum = Invoke-PsqlCommand -Database $serviceConfig.Database -Sql "SELECT checksum FROM schema_migrations WHERE version = '$version';"
+
+    if ($currentChecksum) {
+      if ($currentChecksum -ne $checksum) {
+        throw "Migration '$version' was already applied with a different checksum in database '$($serviceConfig.Database)'."
+      }
+
+      Write-Host "  - $version already applied"
+      continue
+    }
+
+    Write-Host "  - applying $version"
+    Invoke-PsqlFile -Database $serviceConfig.Database -FilePath $migrationFile.FullName
+    [void] (Invoke-PsqlCommand -Database $serviceConfig.Database -Sql "INSERT INTO schema_migrations (version, checksum) VALUES ('$version', '$checksum');")
+  }
+}
+
+Write-Host "Database migrations completed."

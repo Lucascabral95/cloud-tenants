@@ -17,7 +17,6 @@
     "dev:auth": "npm run start:dev --workspace=@cloudtenants/auth-service",
     "dev:billing": "npm run start:dev --workspace=@cloudtenants/billing-service",
     "dev:saga": "npm run start:dev --workspace=@cloudtenants/saga-orchestrator",
-    "prisma:generate": "npm run prisma:generate --workspaces --if-present",
     "contracts:buf:lint": "npm exec -- buf lint proto"
   },
   "devDependencies": {

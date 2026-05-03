@@ -2,12 +2,9 @@ FROM node:24-alpine AS build
 
 WORKDIR /app
 COPY package*.json ./
-COPY prisma ./prisma
 RUN npm install --ignore-scripts
 COPY . .
-RUN npm run prisma:generate
 RUN npm run build
-RUN test -f dist/infrastructure/prisma/generated/client/index.js
 
 FROM node:24-alpine
 

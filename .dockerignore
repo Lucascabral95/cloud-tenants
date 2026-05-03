@@ -48,10 +48,6 @@ bin
 *.prof
 *.tsbuildinfo
 
-# Generated clients
-apps/**/prisma/generated
-apps/**/src/infrastructure/prisma/generated
-
 # Test artifacts and logs
 coverage
 apps/**/coverage
