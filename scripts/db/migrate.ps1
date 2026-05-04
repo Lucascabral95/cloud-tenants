@@ -26,6 +26,76 @@ if ($Service -ne "all") {
   $services = $services | Where-Object { $_.Name -eq $Service }
 }
 
+function Format-ProcessArgument {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string] $Value
+  )
+
+  if ($Value -notmatch '[\s"]') {
+    return $Value
+  }
+
+  return '"' + ($Value -replace '"', '\"') + '"'
+}
+
+function Normalize-ProcessText {
+  param(
+    [AllowNull()]
+    [string] $Text
+  )
+
+  if ($null -eq $Text) {
+    return ""
+  }
+
+  return ($Text -replace '(\r?\n)+$', '')
+}
+
+function Invoke-DockerCompose {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string[]] $Arguments,
+    [string] $StandardInput
+  )
+
+  $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+  $startInfo.FileName = "docker"
+  $startInfo.Arguments = ($Arguments | ForEach-Object { Format-ProcessArgument -Value $_ }) -join " "
+  $startInfo.WorkingDirectory = $repoRoot
+  $startInfo.UseShellExecute = $false
+  $startInfo.RedirectStandardInput = $true
+  $startInfo.RedirectStandardOutput = $true
+  $startInfo.RedirectStandardError = $true
+
+  $process = New-Object System.Diagnostics.Process
+  $process.StartInfo = $startInfo
+
+  [void] $process.Start()
+
+  if ($PSBoundParameters.ContainsKey("StandardInput")) {
+    $process.StandardInput.Write($StandardInput)
+  }
+
+  $process.StandardInput.Close()
+
+  $standardOutput = $process.StandardOutput.ReadToEnd()
+  $standardError = $process.StandardError.ReadToEnd()
+
+  $process.WaitForExit()
+
+  $normalizedOutput = Normalize-ProcessText -Text $standardOutput
+  $normalizedError = Normalize-ProcessText -Text $standardError
+  $combinedOutput = @($normalizedOutput, $normalizedError) | Where-Object { $_ }
+
+  return [PSCustomObject]@{
+    ExitCode = $process.ExitCode
+    StdOut = $normalizedOutput
+    StdErr = $normalizedError
+    Output = ($combinedOutput -join "`n").Trim()
+  }
+}
+
 function Invoke-PsqlCommand {
   param(
     [Parameter(Mandatory = $true)]
@@ -34,14 +104,31 @@ function Invoke-PsqlCommand {
     [string] $Sql
   )
 
-  $output = & docker compose -f $composeFile exec -T -e "PGPASSWORD=$postgresPassword" postgres `
-    psql -v ON_ERROR_STOP=1 -U $postgresUser -d $Database -tAc $Sql 2>&1
+  $result = Invoke-DockerCompose -Arguments @(
+    "compose",
+    "-f",
+    $composeFile,
+    "exec",
+    "-T",
+    "-e",
+    "PGPASSWORD=$postgresPassword",
+    "postgres",
+    "psql",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-U",
+    $postgresUser,
+    "-d",
+    $Database,
+    "-tAc",
+    $Sql
+  )
 
-  if ($LASTEXITCODE -ne 0) {
-    throw "psql command failed for database '$Database'.`n$($output -join "`n")"
+  if ($result.ExitCode -ne 0) {
+    throw "psql command failed for database '$Database'.`n$($result.Output)"
   }
 
-  return ($output -join "`n").Trim()
+  return $result.StdOut.Trim()
 }
 
 function Invoke-PsqlFile {
@@ -53,11 +140,26 @@ function Invoke-PsqlFile {
   )
 
   $sql = Get-Content -Raw -LiteralPath $FilePath
-  $output = $sql | & docker compose -f $composeFile exec -T -e "PGPASSWORD=$postgresPassword" postgres `
-    psql -v ON_ERROR_STOP=1 -U $postgresUser -d $Database 2>&1
+  $result = Invoke-DockerCompose -Arguments @(
+    "compose",
+    "-f",
+    $composeFile,
+    "exec",
+    "-T",
+    "-e",
+    "PGPASSWORD=$postgresPassword",
+    "postgres",
+    "psql",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-U",
+    $postgresUser,
+    "-d",
+    $Database
+  ) -StandardInput $sql
 
-  if ($LASTEXITCODE -ne 0) {
-    throw "psql file execution failed for '$FilePath' on database '$Database'.`n$($output -join "`n")"
+  if ($result.ExitCode -ne 0) {
+    throw "psql file execution failed for '$FilePath' on database '$Database'.`n$($result.Output)"
   }
 }
 

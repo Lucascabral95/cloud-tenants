@@ -9,11 +9,61 @@ export const SELECT_ACTIVE_PLAN_BY_CODE_SQL = `
     max_projects,
     max_users,
     monthly_requests,
+    monthly_amount_cents,
+    currency,
     created_at,
     updated_at
   FROM plans
   WHERE code = $1
     AND is_active = true
+`;
+
+export const SELECT_ACTIVE_PLANS_SQL = `
+  SELECT
+    id,
+    code,
+    name,
+    description,
+    is_active,
+    is_customizable,
+    max_projects,
+    max_users,
+    monthly_requests,
+    monthly_amount_cents,
+    currency,
+    created_at,
+    updated_at
+  FROM plans
+  WHERE is_active = true
+  ORDER BY
+    CASE code
+      WHEN 'FREE' THEN 1
+      WHEN 'PRO' THEN 2
+      WHEN 'ENTERPRISE' THEN 3
+      ELSE 99
+    END ASC,
+    created_at ASC
+`;
+
+export const SELECT_PLAN_LIMITS_BY_PLAN_CODE_SQL = `
+  SELECT
+    plan_code,
+    metric,
+    limit_value,
+    is_unlimited
+  FROM plan_limits
+  WHERE plan_code = $1
+  ORDER BY metric ASC
+`;
+
+export const SELECT_PLAN_FEATURES_BY_PLAN_CODE_SQL = `
+  SELECT
+    plan_code,
+    feature_key,
+    feature_value
+  FROM plan_features
+  WHERE plan_code = $1
+  ORDER BY feature_key ASC
 `;
 
 export const SELECT_CURRENT_SUBSCRIPTION_BY_TENANT_SQL = `
@@ -70,8 +120,9 @@ export const UPDATE_SUBSCRIPTION_PLAN_SQL = `
   UPDATE subscriptions
   SET plan_code = $2,
       status = $3,
+      billing_cycle = $4,
       current_period_start = now(),
-      current_period_end = $4,
+      current_period_end = $5,
       updated_at = now()
   WHERE id = $1
   RETURNING
@@ -135,6 +186,29 @@ export const INSERT_INVOICE_SQL = `
     paid_at,
     created_at,
     updated_at
+`;
+
+export const SELECT_RECENT_INVOICES_BY_TENANT_SQL = `
+  SELECT
+    id,
+    tenant_id,
+    subscription_id,
+    number,
+    currency,
+    status,
+    amount_cents,
+    subtotal_cents,
+    tax_cents,
+    total_cents,
+    issued_at,
+    due_at,
+    paid_at,
+    created_at,
+    updated_at
+  FROM invoices
+  WHERE tenant_id = $1
+  ORDER BY issued_at DESC
+  LIMIT $2
 `;
 
 export const INSERT_PAYMENT_SQL = `

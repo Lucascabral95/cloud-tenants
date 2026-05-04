@@ -8,8 +8,23 @@ export type PlanRow = {
   max_projects: number;
   max_users: number;
   monthly_requests: number;
+  monthly_amount_cents: number;
+  currency: string;
   created_at: Date;
   updated_at: Date;
+};
+
+export type PlanLimitRow = {
+  plan_code: string;
+  metric: string;
+  limit_value: number | string;
+  is_unlimited: boolean;
+};
+
+export type PlanFeatureRow = {
+  plan_code: string;
+  feature_key: string;
+  feature_value: Record<string, unknown>;
 };
 
 export type SubscriptionRow = {
@@ -91,8 +106,21 @@ export type BillingPlan = {
   maxProjects: number;
   maxUsers: number;
   monthlyRequests: number;
+  monthlyAmountCents: number;
+  currency: string;
   createdAt: Date;
   updatedAt: Date;
+};
+
+export type BillingPlanLimit = {
+  metric: string;
+  limitValue: number;
+  isUnlimited: boolean;
+};
+
+export type BillingPlanFeature = {
+  key: string;
+  value: Record<string, unknown>;
 };
 
 export type BillingSubscription = {
@@ -175,8 +203,25 @@ export function mapPlanRow(row: PlanRow): BillingPlan {
     maxProjects: row.max_projects,
     maxUsers: row.max_users,
     monthlyRequests: row.monthly_requests,
+    monthlyAmountCents: row.monthly_amount_cents,
+    currency: row.currency,
     createdAt: row.created_at,
     updatedAt: row.updated_at
+  };
+}
+
+export function mapPlanLimitRow(row: PlanLimitRow): BillingPlanLimit {
+  return {
+    metric: row.metric,
+    limitValue: Number(row.limit_value),
+    isUnlimited: row.is_unlimited
+  };
+}
+
+export function mapPlanFeatureRow(row: PlanFeatureRow): BillingPlanFeature {
+  return {
+    key: row.feature_key,
+    value: row.feature_value ?? {}
   };
 }
 

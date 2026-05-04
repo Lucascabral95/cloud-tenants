@@ -1,5 +1,9 @@
 import { apiFetch } from "@/shared/api/client";
 
+type RequestOptions = {
+  signal?: AbortSignal;
+};
+
 export type AuditLog = {
   id: string;
   tenant_id: string;
@@ -17,6 +21,8 @@ export type AuditLogsResponse = {
   items: AuditLog[];
 };
 
-export async function listAuditLogs() {
-  return apiFetch<AuditLogsResponse>("/api/audit/logs");
+export async function listAuditLogs(options?: RequestOptions) {
+  return apiFetch<AuditLogsResponse>("/api/audit/logs", {
+    signal: options?.signal
+  });
 }

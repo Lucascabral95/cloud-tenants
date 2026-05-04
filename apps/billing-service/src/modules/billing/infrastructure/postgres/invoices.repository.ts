@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../../../../infrastructure/database/database.service";
 import { DatabaseExecutor } from "../../../../infrastructure/database/database.types";
 import { BillingInvoice, InvoiceRow, mapInvoiceRow } from "./billing.mapper";
-import { INSERT_INVOICE_SQL } from "./billing.queries";
+import { INSERT_INVOICE_SQL, SELECT_RECENT_INVOICES_BY_TENANT_SQL } from "./billing.queries";
 import { translateBillingStorageError } from "./billing.errors";
 
 @Injectable()
@@ -49,5 +49,20 @@ export class InvoicesRepository {
     } catch (error) {
       throw translateBillingStorageError(error);
     }
+  }
+
+  async listRecentByTenantId(
+    tenantId: string,
+    pageSize = 10,
+    executor?: DatabaseExecutor
+  ): Promise<BillingInvoice[]> {
+    const result = await this.databaseService.query<InvoiceRow>(
+      "billing.invoices.list-recent-by-tenant",
+      SELECT_RECENT_INVOICES_BY_TENANT_SQL,
+      [tenantId, pageSize],
+      executor
+    );
+
+    return result.rows.map(mapInvoiceRow);
   }
 }

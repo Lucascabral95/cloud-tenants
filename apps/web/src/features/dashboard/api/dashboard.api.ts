@@ -4,6 +4,10 @@ import type { Project, ProjectStats } from "@/features/projects/api/projects.api
 import type { UsageSummary } from "@/features/usage/api/usage.api";
 import type { Session } from "@/features/auth/types";
 
+type RequestOptions = {
+  signal?: AbortSignal;
+};
+
 export type DashboardAlert = {
   code: string;
   severity: "INFO" | "WARNING" | "CRITICAL";
@@ -21,6 +25,8 @@ export type DashboardSummary = {
   alerts: DashboardAlert[];
 };
 
-export function getDashboardSummary() {
-  return apiFetch<DashboardSummary>("/api/dashboard/summary");
+export function getDashboardSummary(options?: RequestOptions) {
+  return apiFetch<DashboardSummary>("/api/dashboard/summary", {
+    signal: options?.signal
+  });
 }

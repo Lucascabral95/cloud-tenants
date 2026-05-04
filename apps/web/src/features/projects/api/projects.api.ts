@@ -1,5 +1,9 @@
 import { apiFetch } from "@/shared/api/client";
 
+type RequestOptions = {
+  signal?: AbortSignal;
+};
+
 export type ProjectStatus = "ACTIVE" | "PAUSED" | "COMPLETED" | "ARCHIVED";
 export type ProjectPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 export type ProjectHealth = "ON_TRACK" | "AT_RISK" | "BLOCKED";
@@ -130,7 +134,7 @@ export type UpdateProjectInput = Partial<{
   labels: string[];
 }>;
 
-export function listProjects(filters?: ProjectFilters) {
+export function listProjects(filters?: ProjectFilters, options?: RequestOptions) {
   const searchParams = new URLSearchParams();
 
   if (filters?.search) {
@@ -153,11 +157,15 @@ export function listProjects(filters?: ProjectFilters) {
   }
 
   const query = searchParams.toString();
-  return apiFetch<ProjectsResponse>(`/api/projects${query ? `?${query}` : ""}`);
+  return apiFetch<ProjectsResponse>(`/api/projects${query ? `?${query}` : ""}`, {
+    signal: options?.signal
+  });
 }
 
-export function getProject(projectId: string) {
-  return apiFetch<ProjectDetail>(`/api/projects/${projectId}`);
+export function getProject(projectId: string, options?: RequestOptions) {
+  return apiFetch<ProjectDetail>(`/api/projects/${projectId}`, {
+    signal: options?.signal
+  });
 }
 
 export function createProject(input: CreateProjectInput) {
@@ -186,8 +194,10 @@ export function restoreProject(projectId: string) {
   });
 }
 
-export function listProjectLabels() {
-  return apiFetch<ProjectLabelsResponse>("/api/projects/labels");
+export function listProjectLabels(options?: RequestOptions) {
+  return apiFetch<ProjectLabelsResponse>("/api/projects/labels", {
+    signal: options?.signal
+  });
 }
 
 export function createProjectTask(projectId: string, input: { title: string; assignee_user_id?: string; due_date?: string }) {

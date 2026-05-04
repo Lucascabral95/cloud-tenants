@@ -16,7 +16,7 @@ export class SubscriptionsRepository {
 
   async findCurrentByTenantId(
     tenantId: string,
-    executor: DatabaseExecutor
+    executor?: DatabaseExecutor
   ): Promise<BillingSubscription | null> {
     const result = await this.databaseService.query<SubscriptionRow>(
       "billing.subscriptions.find-current-by-tenant",
@@ -57,6 +57,7 @@ export class SubscriptionsRepository {
       subscriptionId: string;
       newPlanCode: string;
       status: string;
+      billingCycle: string;
       currentPeriodEnd: Date;
     },
     executor: DatabaseExecutor
@@ -65,7 +66,7 @@ export class SubscriptionsRepository {
       const result = await this.databaseService.query<SubscriptionRow>(
         "billing.subscriptions.update-plan",
         UPDATE_SUBSCRIPTION_PLAN_SQL,
-        [input.subscriptionId, input.newPlanCode, input.status, input.currentPeriodEnd],
+        [input.subscriptionId, input.newPlanCode, input.status, input.billingCycle, input.currentPeriodEnd],
         executor
       );
 

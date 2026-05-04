@@ -6,6 +6,7 @@ type Config struct {
 	ServiceName          string
 	HTTPAddr             string
 	AuthHTTPURL          string
+	BillingHTTPURL       string
 	ProjectHTTPURL       string
 	UsageHTTPURL         string
 	AuditHTTPURL         string
@@ -23,6 +24,7 @@ func Load() Config {
 		ServiceName:          getenv("SERVICE_NAME", "gateway"),
 		HTTPAddr:             getenv("GATEWAY_HTTP_ADDR", ":8080"),
 		AuthHTTPURL:          getenv("AUTH_HTTP_URL", "http://localhost:3002"),
+		BillingHTTPURL:       getenv("BILLING_HTTP_URL", "http://localhost:3003"),
 		ProjectHTTPURL:       getenv("PROJECT_HTTP_URL", "http://localhost:8084"),
 		UsageHTTPURL:         getenv("USAGE_HTTP_URL", "http://localhost:8083"),
 		AuditHTTPURL:         getenv("AUDIT_HTTP_URL", "http://localhost:8085"),
