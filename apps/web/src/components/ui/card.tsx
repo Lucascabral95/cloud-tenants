@@ -7,7 +7,13 @@ type CardProps = HTMLAttributes<HTMLDivElement> & {
 
 export function Card({ className, children, ...props }: CardProps) {
   return (
-    <section className={cn("rounded-lg border border-slate-200 bg-white", className)} {...props}>
+    <section
+      className={cn(
+        "overflow-hidden rounded-md border border-[#d8d6cf] bg-white shadow-[0_1px_0_rgba(16,40,63,0.05)]",
+        className
+      )}
+      {...props}
+    >
       {children}
     </section>
   );
@@ -15,7 +21,7 @@ export function Card({ className, children, ...props }: CardProps) {
 
 export function CardHeader({ className, children, ...props }: CardProps) {
   return (
-    <div className={cn("border-b border-slate-200 px-5 py-4", className)} {...props}>
+    <div className={cn("border-b border-[#d8d6cf] px-5 py-4 sm:px-6", className)} {...props}>
       {children}
     </div>
   );
@@ -23,7 +29,7 @@ export function CardHeader({ className, children, ...props }: CardProps) {
 
 export function CardContent({ className, children, ...props }: CardProps) {
   return (
-    <div className={cn("p-5", className)} {...props}>
+    <div className={cn("p-5 sm:p-6", className)} {...props}>
       {children}
     </div>
   );

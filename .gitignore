@@ -72,4 +72,5 @@ override.tf.json
 junit.xml
 test-results/
 playwright-report/
+.playwright-mcp/
 coverage-final.json

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package cloudtenants.project.v1;
 
+import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/lucas/cloud-tenants/gen/go/cloudtenants/project/v1;projectv1";
@@ -9,7 +10,15 @@ option go_package = "github.com/lucas/cloud-tenants/gen/go/cloudtenants/project/
 service ProjectService {
   rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
+  rpc GetProject(GetProjectRequest) returns (GetProjectResponse);
+  rpc UpdateProject(UpdateProjectRequest) returns (UpdateProjectResponse);
   rpc ArchiveProject(ArchiveProjectRequest) returns (ArchiveProjectResponse);
+  rpc RestoreProject(RestoreProjectRequest) returns (RestoreProjectResponse);
+  rpc CreateProjectTask(CreateProjectTaskRequest) returns (CreateProjectTaskResponse);
+  rpc UpdateProjectTask(UpdateProjectTaskRequest) returns (UpdateProjectTaskResponse);
+  rpc CreateProjectNote(CreateProjectNoteRequest) returns (CreateProjectNoteResponse);
+  rpc AddProjectMember(AddProjectMemberRequest) returns (AddProjectMemberResponse);
+  rpc GetProjectStats(GetProjectStatsRequest) returns (GetProjectStatsResponse);
 }
 
 message CreateProjectRequest {
@@ -17,6 +26,11 @@ message CreateProjectRequest {
   string name = 2;
   string created_by = 3;
   string idempotency_key = 4;
+  string description = 5;
+  ProjectPriority priority = 6;
+  string due_date = 7;
+  string owner_user_id = 8;
+  repeated string labels = 9;
 }
 
 message CreateProjectResponse {
@@ -27,11 +41,46 @@ message ListProjectsRequest {
   string tenant_id = 1;
   int32 page_size = 2;
   string page_token = 3;
+  string search = 4;
+  ProjectStatus status = 5;
+  ProjectPriority priority = 6;
+  string label = 7;
+  string owner_user_id = 8;
+  string sort = 9;
 }
 
 message ListProjectsResponse {
   repeated Project projects = 1;
   string next_page_token = 2;
+  ProjectStats stats = 3;
+}
+
+message GetProjectRequest {
+  string tenant_id = 1;
+  string project_id = 2;
+}
+
+message GetProjectResponse {
+  ProjectDetail detail = 1;
+}
+
+message UpdateProjectRequest {
+  string tenant_id = 1;
+  string project_id = 2;
+  string updated_by = 3;
+  string idempotency_key = 4;
+  optional string name = 5;
+  optional string description = 6;
+  ProjectStatus status = 7;
+  ProjectPriority priority = 8;
+  ProjectHealth health = 9;
+  optional string due_date = 10;
+  optional string owner_user_id = 11;
+  repeated string labels = 12;
+}
+
+message UpdateProjectResponse {
+  Project project = 1;
 }
 
 message ArchiveProjectRequest {
@@ -45,12 +94,191 @@ message ArchiveProjectResponse {
   Project project = 1;
 }
 
+message RestoreProjectRequest {
+  string tenant_id = 1;
+  string project_id = 2;
+  string restored_by = 3;
+  string idempotency_key = 4;
+}
+
+message RestoreProjectResponse {
+  Project project = 1;
+}
+
+message CreateProjectTaskRequest {
+  string tenant_id = 1;
+  string project_id = 2;
+  string title = 3;
+  string created_by = 4;
+  string idempotency_key = 5;
+  string assignee_user_id = 6;
+  string due_date = 7;
+}
+
+message CreateProjectTaskResponse {
+  ProjectTask task = 1;
+}
+
+message UpdateProjectTaskRequest {
+  string tenant_id = 1;
+  string project_id = 2;
+  string task_id = 3;
+  string updated_by = 4;
+  optional string title = 5;
+  ProjectTaskStatus status = 6;
+  optional string assignee_user_id = 7;
+  optional string due_date = 8;
+  optional int32 position = 9;
+}
+
+message UpdateProjectTaskResponse {
+  ProjectTask task = 1;
+}
+
+message CreateProjectNoteRequest {
+  string tenant_id = 1;
+  string project_id = 2;
+  string body = 3;
+  string created_by = 4;
+  string idempotency_key = 5;
+}
+
+message CreateProjectNoteResponse {
+  ProjectNote note = 1;
+}
+
+message AddProjectMemberRequest {
+  string tenant_id = 1;
+  string project_id = 2;
+  string user_id = 3;
+  string role = 4;
+  string added_by = 5;
+  string idempotency_key = 6;
+}
+
+message AddProjectMemberResponse {
+  ProjectMember member = 1;
+}
+
+message GetProjectStatsRequest {
+  string tenant_id = 1;
+}
+
+message GetProjectStatsResponse {
+  ProjectStats stats = 1;
+}
+
+message ProjectDetail {
+  Project project = 1;
+  repeated ProjectTask tasks = 2;
+  repeated ProjectNote notes = 3;
+  repeated ProjectMember members = 4;
+  repeated ProjectActivity activity = 5;
+}
+
 message Project {
   string id = 1;
   string tenant_id = 2;
   string name = 3;
-  string status = 4;
+  ProjectStatus status = 4;
   string created_by = 5;
   google.protobuf.Timestamp created_at = 6;
   google.protobuf.Timestamp updated_at = 7;
+  string description = 8;
+  ProjectPriority priority = 9;
+  ProjectHealth health = 10;
+  string due_date = 11;
+  string owner_user_id = 12;
+  google.protobuf.Timestamp archived_at = 13;
+  google.protobuf.Timestamp completed_at = 14;
+  repeated ProjectLabel labels = 15;
+  ProjectTaskCounts task_counts = 16;
+}
+
+message ProjectLabel {
+  string id = 1;
+  string name = 2;
+  string color = 3;
+}
+
+message ProjectTaskCounts {
+  int32 total = 1;
+  int32 done = 2;
+}
+
+message ProjectTask {
+  string id = 1;
+  string project_id = 2;
+  string title = 3;
+  ProjectTaskStatus status = 4;
+  string assignee_user_id = 5;
+  string due_date = 6;
+  int32 position = 7;
+  google.protobuf.Timestamp completed_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message ProjectNote {
+  string id = 1;
+  string project_id = 2;
+  string body = 3;
+  string created_by = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ProjectMember {
+  string project_id = 1;
+  string user_id = 2;
+  string role = 3;
+  google.protobuf.Timestamp added_at = 4;
+}
+
+message ProjectActivity {
+  string id = 1;
+  string project_id = 2;
+  string actor_user_id = 3;
+  string action = 4;
+  google.protobuf.Struct metadata = 5;
+  google.protobuf.Timestamp occurred_at = 6;
+}
+
+message ProjectStats {
+  int32 total = 1;
+  int32 active = 2;
+  int32 completed = 3;
+  int32 archived = 4;
+  int32 at_risk = 5;
+  int32 blocked = 6;
+  int32 overdue = 7;
+}
+
+enum ProjectStatus {
+  PROJECT_STATUS_UNSPECIFIED = 0;
+  PROJECT_STATUS_ACTIVE = 1;
+  PROJECT_STATUS_PAUSED = 2;
+  PROJECT_STATUS_COMPLETED = 3;
+  PROJECT_STATUS_ARCHIVED = 4;
+}
+
+enum ProjectPriority {
+  PROJECT_PRIORITY_UNSPECIFIED = 0;
+  PROJECT_PRIORITY_LOW = 1;
+  PROJECT_PRIORITY_MEDIUM = 2;
+  PROJECT_PRIORITY_HIGH = 3;
+  PROJECT_PRIORITY_URGENT = 4;
+}
+
+enum ProjectHealth {
+  PROJECT_HEALTH_UNSPECIFIED = 0;
+  PROJECT_HEALTH_ON_TRACK = 1;
+  PROJECT_HEALTH_AT_RISK = 2;
+  PROJECT_HEALTH_BLOCKED = 3;
+}
+
+enum ProjectTaskStatus {
+  PROJECT_TASK_STATUS_UNSPECIFIED = 0;
+  PROJECT_TASK_STATUS_TODO = 1;
+  PROJECT_TASK_STATUS_DONE = 2;
 }

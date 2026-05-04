@@ -37,15 +37,28 @@ export function shouldUseDemoFallback(status?: number) {
   return env.demoFallbackEnabled && (!status || status === 501 || status === 502 || status === 503 || status === 504);
 }
 
-export function jsonError(status: number, code: string, message: string) {
+export function jsonError(status: number, code: string, message: string, correlationId = "web") {
   return NextResponse.json(
     {
       code,
       message,
-      correlation_id: "web"
+      correlation_id: correlationId
     },
     { status }
   );
+}
+
+export async function gatewayErrorResponse(response: Response, fallbackCode: string, fallbackMessage: string) {
+  const gatewayError = await readJson<GatewayError>(response).catch(() => null);
+  const normalizedError = normalizeGatewayError(response.status, gatewayError, fallbackCode, fallbackMessage);
+  return jsonError(normalizedError.status, normalizedError.code, normalizedError.message, normalizedError.correlationId);
+}
+
+export function authHeaders(token: string, extra?: HeadersInit): HeadersInit {
+  return {
+    Authorization: `Bearer ${token}`,
+    ...extra
+  };
 }
 
 export async function readJson<T>(response: Response) {
@@ -87,4 +100,35 @@ export function clearSessionCookie(response: NextResponse) {
     path: "/",
     maxAge: 0
   });
+}
+
+function normalizeGatewayError(status: number, gatewayError: GatewayError | null, fallbackCode: string, fallbackMessage: string) {
+  const code = gatewayError?.code ?? fallbackCode;
+  const message = gatewayError?.message ?? fallbackMessage;
+  const correlationId = gatewayError?.correlation_id ?? "web";
+
+  if (status === 501 || code === "NOT_IMPLEMENTED" || /not implemented yet/i.test(message)) {
+    return {
+      status: 503,
+      code: "API_RUNTIME_STALE",
+      message: "The running API containers are outdated. Rebuild them with make docker-build-api and recreate them with make dev-recreate-api.",
+      correlationId
+    };
+  }
+
+  if (code === "SCHEMA_MIGRATION_REQUIRED") {
+    return {
+      status: 503,
+      code,
+      message,
+      correlationId
+    };
+  }
+
+  return {
+    status,
+    code,
+    message,
+    correlationId
+  };
 }

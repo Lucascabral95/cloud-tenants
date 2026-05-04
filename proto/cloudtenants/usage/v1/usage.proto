@@ -9,6 +9,7 @@ service UsageService {
   rpc DeleteTenantQuota(DeleteTenantQuotaRequest) returns (DeleteTenantQuotaResponse);
   rpc ValidateQuota(ValidateQuotaRequest) returns (ValidateQuotaResponse);
   rpc IncrementUsage(IncrementUsageRequest) returns (IncrementUsageResponse);
+  rpc GetCurrentUsage(GetCurrentUsageRequest) returns (GetCurrentUsageResponse);
   rpc DisableTenantQuota(DisableTenantQuotaRequest) returns (DisableTenantQuotaResponse);
   rpc EnableTenantQuota(EnableTenantQuotaRequest) returns (EnableTenantQuotaResponse);
 }
@@ -57,6 +58,22 @@ message IncrementUsageRequest {
 message IncrementUsageResponse {
   int64 current_usage = 1;
   int64 limit = 2;
+}
+
+message GetCurrentUsageRequest {
+  string tenant_id = 1;
+}
+
+message GetCurrentUsageResponse {
+  string tenant_id = 1;
+  string period = 2;
+  repeated UsageMetric metrics = 3;
+}
+
+message UsageMetric {
+  string metric = 1;
+  int64 current_usage = 2;
+  int64 limit = 3;
 }
 
 message DisableTenantQuotaRequest {
