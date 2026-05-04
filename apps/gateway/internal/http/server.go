@@ -27,11 +27,11 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 	mux.HandleFunc("GET /health", healthHandler)
 	mux.Handle("GET /metrics", observability.MetricsHandler(cfg.ServiceName))
 
-	authProxy := newAuthProxy(cfg.AuthHTTPURL)
-	billingProxy := newServiceProxy(cfg.BillingHTTPURL, "billing-service")
-	projectProxy := newServiceProxy(cfg.ProjectHTTPURL, "project-service")
-	usageProxy := newServiceProxy(cfg.UsageHTTPURL, "usage-service")
-	auditProxy := newServiceProxy(cfg.AuditHTTPURL, "audit-service")
+	authProxy := newAuthProxy(cfg.AuthHTTPURL, cfg.InternalAPIToken)
+	billingProxy := newServiceProxy(cfg.BillingHTTPURL, "billing-service", cfg.InternalAPIToken)
+	projectProxy := newServiceProxy(cfg.ProjectHTTPURL, "project-service", cfg.InternalAPIToken)
+	usageProxy := newServiceProxy(cfg.UsageHTTPURL, "usage-service", cfg.InternalAPIToken)
+	auditProxy := newServiceProxy(cfg.AuditHTTPURL, "audit-service", cfg.InternalAPIToken)
 
 	mux.HandleFunc("POST /api/v1/auth/register-company", authProxy.handle("/internal/auth/register-company"))
 	mux.HandleFunc("POST /api/v1/auth/login", authProxy.handle("/internal/auth/login"))
@@ -52,6 +52,7 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 	mux.HandleFunc("GET /api/v1/billing/invoices", handleBillingInvoices(authProxy, billingProxy))
 	mux.HandleFunc("POST /api/v1/billing/upgrade", handleBillingUpgrade(authProxy, billingProxy, usageProxy))
 	mux.HandleFunc("GET /api/v1/audit/logs", handleAuditLogs(authProxy, auditProxy, usageProxy))
+	mux.HandleFunc("GET /api/v1/audit/facets", handleAuditFacets(authProxy, auditProxy))
 
 	for _, route := range mvpRoutes() {
 		mux.HandleFunc(route, notImplementedHandler)
@@ -160,16 +161,18 @@ type listAuditLogsResponse struct {
 }
 
 type serviceProxy struct {
-	baseURL     string
-	serviceName string
-	client      *stdhttp.Client
+	baseURL       string
+	serviceName   string
+	internalToken string
+	client        *stdhttp.Client
 }
 
-func newServiceProxy(baseURL, serviceName string) serviceProxy {
+func newServiceProxy(baseURL, serviceName string, internalToken string) serviceProxy {
 	return serviceProxy{
-		baseURL:     strings.TrimRight(baseURL, "/"),
-		serviceName: serviceName,
-		client:      &stdhttp.Client{Timeout: 10 * time.Second},
+		baseURL:       strings.TrimRight(baseURL, "/"),
+		serviceName:   serviceName,
+		internalToken: internalToken,
+		client:        &stdhttp.Client{Timeout: 10 * time.Second},
 	}
 }
 
@@ -194,10 +197,14 @@ func handleDashboardSummary(auth authProxy, projects serviceProxy, usage service
 			writeUpstreamError(w, r, usage, err)
 			return
 		}
-		auditResponse, err := readServiceJSON[listAuditLogsResponse](r.Context(), audit, stdhttp.MethodGet, "/internal/audit/logs", withTenantQuery(currentIdentity, "page_size", "6"), nil)
-		if err != nil {
-			writeUpstreamError(w, r, audit, err)
-			return
+		auditLogs := []any{}
+		if canReadAudit(currentIdentity) {
+			auditResponse, err := readServiceJSON[listAuditLogsResponse](r.Context(), audit, stdhttp.MethodGet, "/internal/audit/logs", withTenantQuery(currentIdentity, "page_size", "6"), nil)
+			if err != nil {
+				writeUpstreamError(w, r, audit, err)
+				return
+			}
+			auditLogs = auditResponse.Items
 		}
 
 		writeJSON(w, stdhttp.StatusOK, map[string]any{
@@ -207,7 +214,7 @@ func handleDashboardSummary(auth authProxy, projects serviceProxy, usage service
 			"project_stats":   projectStatsResponse,
 			"recent_projects": projectStatsResponse.RecentProjects,
 			"usage":           usageResponse,
-			"audit_logs":      auditResponse.Items,
+			"audit_logs":      auditLogs,
 			"alerts":          dashboardAlerts(projectStatsResponse, usageResponse),
 		})
 	}
@@ -507,25 +514,59 @@ func handleAuditLogs(auth authProxy, audit serviceProxy, usage serviceProxy) std
 		if !ok {
 			return
 		}
+		if !requireAuditReadAccess(w, r, currentIdentity) {
+			return
+		}
 		if err := consumeMonthlyRequest(r.Context(), r, usage, currentIdentity); err != nil {
 			writeUpstreamError(w, r, usage, err)
 			return
 		}
-		query := r.URL.Query()
-		query.Set("tenant_id", currentIdentity.Tenant.ID)
+		query, queryErr := sanitizeAuditLogsQuery(r.URL.Query(), currentIdentity.Tenant.ID)
+		if queryErr != nil {
+			writeJSON(w, queryErr.status, map[string]string{
+				"code":           queryErr.code,
+				"message":        queryErr.message,
+				"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+			})
+			return
+		}
 		proxyServiceJSON(w, r, audit, stdhttp.MethodGet, "/internal/audit/logs", query, nil)
 	}
 }
 
-type authProxy struct {
-	baseURL string
-	client  *stdhttp.Client
+func handleAuditFacets(auth authProxy, audit serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		if !requireAuditReadAccess(w, r, currentIdentity) {
+			return
+		}
+		query, queryErr := sanitizeAuditFacetsQuery(r.URL.Query(), currentIdentity.Tenant.ID)
+		if queryErr != nil {
+			writeJSON(w, queryErr.status, map[string]string{
+				"code":           queryErr.code,
+				"message":        queryErr.message,
+				"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+			})
+			return
+		}
+		proxyServiceJSON(w, r, audit, stdhttp.MethodGet, "/internal/audit/facets", query, nil)
+	}
 }
 
-func newAuthProxy(baseURL string) authProxy {
+type authProxy struct {
+	baseURL       string
+	internalToken string
+	client        *stdhttp.Client
+}
+
+func newAuthProxy(baseURL string, internalToken string) authProxy {
 	return authProxy{
-		baseURL: strings.TrimRight(baseURL, "/"),
-		client:  &stdhttp.Client{Timeout: 10 * time.Second},
+		baseURL:       strings.TrimRight(baseURL, "/"),
+		internalToken: internalToken,
+		client:        &stdhttp.Client{Timeout: 10 * time.Second},
 	}
 }
 
@@ -564,6 +605,9 @@ func (p authProxy) proxy(w stdhttp.ResponseWriter, r *stdhttp.Request, targetPat
 	copyHeader(request.Header, r.Header, "Content-Type")
 	copyHeader(request.Header, r.Header, "Idempotency-Key")
 	copyHeader(request.Header, r.Header, "X-Correlation-Id")
+	if p.internalToken != "" {
+		request.Header.Set("X-Internal-Service-Token", p.internalToken)
+	}
 
 	response, err := p.client.Do(request)
 	if err != nil {
@@ -609,6 +653,9 @@ func authenticate(w stdhttp.ResponseWriter, r *stdhttp.Request, auth authProxy) 
 	}
 	request.Header.Set("Authorization", authorization)
 	request.Header.Set("X-Correlation-Id", middleware.CorrelationIDFromContext(r.Context()))
+	if auth.internalToken != "" {
+		request.Header.Set("X-Internal-Service-Token", auth.internalToken)
+	}
 
 	response, err := auth.client.Do(request)
 	if err != nil {
@@ -690,6 +737,9 @@ func serviceJSON(ctx context.Context, proxy serviceProxy, method, path string, q
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-Correlation-Id", middleware.CorrelationIDFromContext(ctx))
+	if proxy.internalToken != "" {
+		request.Header.Set("X-Internal-Service-Token", proxy.internalToken)
+	}
 
 	response, err := proxy.client.Do(request)
 	if err != nil {
@@ -813,7 +863,7 @@ func appendAudit(ctx context.Context, audit serviceProxy, currentIdentity identi
 		"entity_type":    entityType,
 		"entity_id":      entityID,
 		"metadata":       metadata,
-		"correlation_id": "",
+		"correlation_id": middleware.CorrelationIDFromContext(ctx),
 		"trace_id":       "",
 	})
 }
@@ -914,4 +964,94 @@ func stringFromAny(value any) string {
 		return raw
 	}
 	return ""
+}
+
+type gatewayValidationError struct {
+	status  int
+	code    string
+	message string
+}
+
+func requireAuditReadAccess(w stdhttp.ResponseWriter, r *stdhttp.Request, currentIdentity identity) bool {
+	if canReadAudit(currentIdentity) {
+		return true
+	}
+
+	writeJSON(w, stdhttp.StatusForbidden, map[string]string{
+		"code":           "FORBIDDEN",
+		"message":        "The current role cannot access the audit trail.",
+		"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+	})
+	return false
+}
+
+func canReadAudit(currentIdentity identity) bool {
+	return hasAnyRole(currentIdentity.Roles, "OWNER", "ADMIN", "READ_ONLY")
+}
+
+func hasAnyRole(roles []string, expected ...string) bool {
+	if len(expected) == 0 {
+		return false
+	}
+
+	for _, role := range roles {
+		for _, candidate := range expected {
+			if role == candidate {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func sanitizeAuditLogsQuery(source url.Values, tenantID string) (url.Values, *gatewayValidationError) {
+	return sanitizeAuditQuery(source, tenantID, map[string]struct{}{
+		"page_size":        {},
+		"cursor":           {},
+		"action":           {},
+		"entity_type":      {},
+		"entity_id":        {},
+		"actor_user_id":    {},
+		"correlation_id":   {},
+		"trace_id":         {},
+		"ingestion_source": {},
+		"from":             {},
+		"to":               {},
+	})
+}
+
+func sanitizeAuditFacetsQuery(source url.Values, tenantID string) (url.Values, *gatewayValidationError) {
+	return sanitizeAuditQuery(source, tenantID, map[string]struct{}{
+		"from": {},
+		"to":   {},
+	})
+}
+
+func sanitizeAuditQuery(source url.Values, tenantID string, allowed map[string]struct{}) (url.Values, *gatewayValidationError) {
+	if source.Has("tenant_id") {
+		return nil, &gatewayValidationError{
+			status:  400,
+			code:    "VALIDATION_ERROR",
+			message: "tenant_id is not a supported public query parameter.",
+		}
+	}
+
+	query := url.Values{}
+	query.Set("tenant_id", tenantID)
+
+	for key, values := range source {
+		if _, ok := allowed[key]; !ok {
+			return nil, &gatewayValidationError{
+				status:  400,
+				code:    "VALIDATION_ERROR",
+				message: key + " is not a supported public query parameter.",
+			}
+		}
+		for _, value := range values {
+			query.Add(key, value)
+		}
+	}
+
+	return query, nil
 }

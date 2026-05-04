@@ -1,19 +1,11 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
-import { AuditLogTable } from "@/features/audit/components/audit-log-table";
+import { AuditConsole } from "@/features/audit/components/audit-console";
 
 export default function AuditPage() {
   return (
     <>
-      <PageHeader title="Audit logs" description="Critical actions for the active tenant." />
-      <Card>
-        <CardHeader>
-          <h2 className="text-base font-semibold text-ink">Recent events</h2>
-        </CardHeader>
-        <CardContent>
-          <AuditLogTable />
-        </CardContent>
-      </Card>
+      <PageHeader title="Audit trail" description="Critical tenant events, identities and operational traces." />
+      <AuditConsole />
     </>
   );
 }

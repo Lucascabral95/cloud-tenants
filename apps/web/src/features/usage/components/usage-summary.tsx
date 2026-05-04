@@ -190,7 +190,7 @@ function UsageEventItem({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="slate">{presentation.surface}</Badge>
-            <MethodPill method={presentation.method} />
+            <ActionPill action={presentation.action} />
             <Badge tone={event.delta > 0 ? "amber" : "teal"}>
               {event.delta > 0 ? `+${formatInteger(event.delta)}` : formatInteger(event.delta)} {event.metric.replaceAll("_", " ")}
             </Badge>
@@ -205,8 +205,15 @@ function UsageEventItem({
   );
 }
 
-function MethodPill({ method }: { method: string }) {
-  const tone = method === "GET" ? "slate" : method === "POST" ? "teal" : method === "PATCH" ? "amber" : "rose";
+function ActionPill({ action }: { action: string }) {
+  const tone =
+    action === "Viewed"
+      ? "slate"
+      : action === "Created" || action === "Restored"
+        ? "teal"
+        : action === "Updated" || action === "Archived"
+          ? "amber"
+          : "rose";
 
-  return <Badge tone={tone}>{method}</Badge>;
+  return <Badge tone={tone}>{action}</Badge>;
 }

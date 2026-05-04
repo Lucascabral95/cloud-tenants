@@ -29,6 +29,7 @@ services:
     container_name: cloudtenants-gateway
     environment:
       GATEWAY_HTTP_ADDR: :8080
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-cloudtenants-internal-token}
       AUTH_HTTP_URL: http://auth-service:3002
       BILLING_HTTP_URL: http://billing-service:3003
       PROJECT_HTTP_URL: http://project-service:8084
@@ -177,11 +178,12 @@ services:
     environment:
       AUDIT_HTTP_ADDR: :8085
       AUDIT_GRPC_ADDR: :50056
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-cloudtenants-internal-token}
       AUDIT_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/audit_db?sslmode=disable
       RABBITMQ_URL: amqp://cloudtenants:cloudtenants@rabbitmq:5672/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
-    ports:
-      - "8085:8085"
+    expose:
+      - "8085"
     depends_on:
       postgres:
         condition: service_healthy

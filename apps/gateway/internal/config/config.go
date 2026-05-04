@@ -5,6 +5,7 @@ import "os"
 type Config struct {
 	ServiceName          string
 	HTTPAddr             string
+	InternalAPIToken     string
 	AuthHTTPURL          string
 	BillingHTTPURL       string
 	ProjectHTTPURL       string
@@ -23,6 +24,7 @@ func Load() Config {
 	return Config{
 		ServiceName:          getenv("SERVICE_NAME", "gateway"),
 		HTTPAddr:             getenv("GATEWAY_HTTP_ADDR", ":8080"),
+		InternalAPIToken:     getenv("INTERNAL_API_TOKEN", ""),
 		AuthHTTPURL:          getenv("AUTH_HTTP_URL", "http://localhost:3002"),
 		BillingHTTPURL:       getenv("BILLING_HTTP_URL", "http://localhost:3003"),
 		ProjectHTTPURL:       getenv("PROJECT_HTTP_URL", "http://localhost:8084"),

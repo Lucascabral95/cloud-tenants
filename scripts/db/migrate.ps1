@@ -124,6 +124,8 @@ function Invoke-PsqlCommand {
     $Sql
   )
 
+  Assert-DatabaseRuntimeReady -Output $result.Output
+
   if ($result.ExitCode -ne 0) {
     throw "psql command failed for database '$Database'.`n$($result.Output)"
   }
@@ -158,8 +160,29 @@ function Invoke-PsqlFile {
     $Database
   ) -StandardInput $sql
 
+  Assert-DatabaseRuntimeReady -Output $result.Output
+
   if ($result.ExitCode -ne 0) {
     throw "psql file execution failed for '$FilePath' on database '$Database'.`n$($result.Output)"
+  }
+}
+
+function Assert-DatabaseRuntimeReady {
+  param(
+    [AllowNull()]
+    [string] $Output
+  )
+
+  if ([string]::IsNullOrWhiteSpace($Output)) {
+    return
+  }
+
+  if ($Output -match 'service "postgres" is not running') {
+    throw "Postgres service is not running in Docker Compose. Start infrastructure first with 'make infra-up' or bring up the full stack with 'make dev-up'."
+  }
+
+  if ($Output -match 'docker client must be run with elevated privileges to connect' -or $Output -match 'open //\./pipe/docker_engine') {
+    throw "Docker is not reachable from this shell. Start Docker Desktop and run the command from a shell with permission to access the Docker daemon."
   }
 }
 
