@@ -1,12 +1,14 @@
 package httpserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	stdhttp "net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -26,12 +28,24 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 	mux.Handle("GET /metrics", observability.MetricsHandler(cfg.ServiceName))
 
 	authProxy := newAuthProxy(cfg.AuthHTTPURL)
+	projectProxy := newServiceProxy(cfg.ProjectHTTPURL, "project-service")
+	usageProxy := newServiceProxy(cfg.UsageHTTPURL, "usage-service")
+	auditProxy := newServiceProxy(cfg.AuditHTTPURL, "audit-service")
+
 	mux.HandleFunc("POST /api/v1/auth/register-company", authProxy.handle("/internal/auth/register-company"))
 	mux.HandleFunc("POST /api/v1/auth/login", authProxy.handle("/internal/auth/login"))
 	mux.HandleFunc("POST /api/v1/auth/refresh", authProxy.handle("/internal/auth/refresh"))
 	mux.HandleFunc("POST /api/v1/auth/logout", authProxy.handle("/internal/auth/logout"))
 	mux.HandleFunc("GET /api/v1/me", authProxy.handle("/internal/auth/me"))
 	mux.HandleFunc("GET /api/v1/auth/onboarding-status/", authProxy.handleOnboardingStatus)
+	mux.HandleFunc("GET /api/v1/dashboard/summary", handleDashboardSummary(authProxy, projectProxy, usageProxy, auditProxy))
+	mux.HandleFunc("GET /api/v1/projects", handleListProjects(authProxy, projectProxy))
+	mux.HandleFunc("POST /api/v1/projects", handleCreateProject(authProxy, projectProxy, usageProxy, auditProxy))
+	mux.HandleFunc("GET /api/v1/projects/labels", handleListLabels(authProxy, projectProxy))
+	mux.HandleFunc("POST /api/v1/projects/labels", handleCreateLabel(authProxy, projectProxy))
+	mux.HandleFunc("/api/v1/projects/", handleProjectSubroutes(authProxy, projectProxy, usageProxy, auditProxy))
+	mux.HandleFunc("GET /api/v1/usage/current", handleCurrentUsage(authProxy, usageProxy))
+	mux.HandleFunc("GET /api/v1/audit/logs", handleAuditLogs(authProxy, auditProxy))
 
 	for _, route := range mvpRoutes() {
 		mux.HandleFunc(route, notImplementedHandler)
@@ -94,11 +108,285 @@ func writeJSON(w stdhttp.ResponseWriter, status int, body any) {
 func mvpRoutes() []string {
 	return []string{
 		"GET /api/v1/tenants/current",
-		"POST /api/v1/projects",
-		"GET /api/v1/projects",
-		"GET /api/v1/usage/current",
 		"POST /api/v1/billing/upgrade",
-		"GET /api/v1/audit/logs",
+	}
+}
+
+type identity struct {
+	User struct {
+		ID       string `json:"id"`
+		Email    string `json:"email"`
+		FullName string `json:"full_name"`
+	} `json:"user"`
+	Tenant struct {
+		ID     string `json:"id"`
+		Slug   string `json:"slug"`
+		Name   string `json:"name"`
+		Status string `json:"status"`
+	} `json:"tenant"`
+	Roles []string `json:"roles"`
+}
+
+type usageSummary struct {
+	TenantID string `json:"tenant_id"`
+	Period   string `json:"period"`
+	Metrics  []struct {
+		Metric       string `json:"metric"`
+		CurrentUsage int64  `json:"current_usage"`
+		Limit        int64  `json:"limit"`
+	} `json:"metrics"`
+}
+
+type projectStats struct {
+	Total          int64 `json:"total"`
+	Active         int64 `json:"active"`
+	Archived       int64 `json:"archived"`
+	Completed      int64 `json:"completed"`
+	AtRisk         int64 `json:"at_risk"`
+	Blocked        int64 `json:"blocked"`
+	Overdue        int64 `json:"overdue"`
+	RecentProjects []any `json:"recent_projects"`
+}
+
+type listAuditLogsResponse struct {
+	Items []any `json:"items"`
+}
+
+type serviceProxy struct {
+	baseURL     string
+	serviceName string
+	client      *stdhttp.Client
+}
+
+func newServiceProxy(baseURL, serviceName string) serviceProxy {
+	return serviceProxy{
+		baseURL:     strings.TrimRight(baseURL, "/"),
+		serviceName: serviceName,
+		client:      &stdhttp.Client{Timeout: 10 * time.Second},
+	}
+}
+
+func handleDashboardSummary(auth authProxy, projects serviceProxy, usage serviceProxy, audit serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+
+		projectStatsResponse, err := readServiceJSON[projectStats](r.Context(), projects, stdhttp.MethodGet, "/internal/projects/stats", withTenantQuery(currentIdentity), nil)
+		if err != nil {
+			writeUpstreamError(w, r, projects, err)
+			return
+		}
+		usageResponse, err := readServiceJSON[usageSummary](r.Context(), usage, stdhttp.MethodGet, "/internal/usage/current", withTenantQuery(currentIdentity), nil)
+		if err != nil {
+			writeUpstreamError(w, r, usage, err)
+			return
+		}
+		auditResponse, err := readServiceJSON[listAuditLogsResponse](r.Context(), audit, stdhttp.MethodGet, "/internal/audit/logs", withTenantQuery(currentIdentity, "page_size", "6"), nil)
+		if err != nil {
+			writeUpstreamError(w, r, audit, err)
+			return
+		}
+
+		writeJSON(w, stdhttp.StatusOK, map[string]any{
+			"user":            currentIdentity.User,
+			"tenant":          currentIdentity.Tenant,
+			"roles":           currentIdentity.Roles,
+			"project_stats":   projectStatsResponse,
+			"recent_projects": projectStatsResponse.RecentProjects,
+			"usage":           usageResponse,
+			"audit_logs":      auditResponse.Items,
+			"alerts":          dashboardAlerts(projectStatsResponse, usageResponse),
+		})
+	}
+}
+
+func handleListProjects(auth authProxy, projects serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		targetQuery := r.URL.Query()
+		targetQuery.Set("tenant_id", currentIdentity.Tenant.ID)
+		proxyServiceJSON(w, r, projects, stdhttp.MethodGet, "/internal/projects", targetQuery, nil)
+	}
+}
+
+func handleCreateProject(auth authProxy, projects serviceProxy, usage serviceProxy, audit serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+
+		body, ok := readObjectBody(w, r)
+		if !ok {
+			return
+		}
+		body["tenant_id"] = currentIdentity.Tenant.ID
+		body["created_by"] = currentIdentity.User.ID
+		body["idempotency_key"] = r.Header.Get("Idempotency-Key")
+
+		if exceeded, err := projectLimitExceeded(r.Context(), currentIdentity, projects, usage); err != nil {
+			writeUpstreamError(w, r, usage, err)
+			return
+		} else if exceeded {
+			writeJSON(w, stdhttp.StatusConflict, map[string]string{
+				"code":           "PLAN_LIMIT_EXCEEDED",
+				"message":        "The current plan does not allow more active projects.",
+				"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+			})
+			return
+		}
+
+		project, status, err := serviceJSON(r.Context(), projects, stdhttp.MethodPost, "/internal/projects", nil, body)
+		if err != nil {
+			writeUpstreamError(w, r, projects, err)
+			return
+		}
+		if status >= 400 {
+			writeRawJSON(w, status, project)
+			return
+		}
+
+		projectID := stringFromMap(project, "id")
+		_ = postServiceJSON(r.Context(), usage, "/internal/usage/increment", map[string]any{
+			"tenant_id": currentIdentity.Tenant.ID,
+			"metric":    "projects",
+			"amount":    1,
+			"source":    "project-service",
+			"source_id": projectID,
+		})
+		_ = appendAudit(r.Context(), audit, currentIdentity, "PROJECT_CREATED", "project", projectID, project)
+		writeRawJSON(w, stdhttp.StatusCreated, project)
+	}
+}
+
+func handleProjectSubroutes(auth authProxy, projects serviceProxy, usage serviceProxy, audit serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+
+		parts := splitPath(strings.TrimPrefix(r.URL.Path, "/api/v1/projects/"))
+		if len(parts) == 0 {
+			writeJSON(w, stdhttp.StatusNotFound, map[string]string{"code": "NOT_FOUND", "message": "Project route was not found.", "correlation_id": middleware.CorrelationIDFromContext(r.Context())})
+			return
+		}
+
+		targetPath := "/internal/projects/" + strings.Join(parts, "/")
+		switch r.Method {
+		case stdhttp.MethodGet:
+			query := r.URL.Query()
+			query.Set("tenant_id", currentIdentity.Tenant.ID)
+			proxyServiceJSON(w, r, projects, stdhttp.MethodGet, targetPath, query, nil)
+		case stdhttp.MethodPatch:
+			body, ok := readObjectBody(w, r)
+			if !ok {
+				return
+			}
+			body["tenant_id"] = currentIdentity.Tenant.ID
+			body["actor_user_id"] = currentIdentity.User.ID
+			project, status, err := serviceJSON(r.Context(), projects, stdhttp.MethodPatch, targetPath, nil, body)
+			if err != nil {
+				writeUpstreamError(w, r, projects, err)
+				return
+			}
+			if status < 400 {
+				_ = appendAudit(r.Context(), audit, currentIdentity, "PROJECT_UPDATED", "project", parts[0], project)
+			}
+			writeRawJSON(w, status, project)
+		case stdhttp.MethodPost:
+			body, _ := readOptionalObjectBody(r)
+			if body == nil {
+				body = map[string]any{}
+			}
+			body["tenant_id"] = currentIdentity.Tenant.ID
+			body["actor_user_id"] = currentIdentity.User.ID
+			result, status, err := serviceJSON(r.Context(), projects, stdhttp.MethodPost, targetPath, url.Values{
+				"tenant_id":     []string{currentIdentity.Tenant.ID},
+				"actor_user_id": []string{currentIdentity.User.ID},
+			}, body)
+			if err != nil {
+				writeUpstreamError(w, r, projects, err)
+				return
+			}
+			if status < 400 {
+				action := auditActionForProjectSubroute(parts)
+				_ = appendAudit(r.Context(), audit, currentIdentity, action, "project", parts[0], result)
+				if len(parts) > 1 && parts[1] == "archive" {
+					_ = postServiceJSON(r.Context(), usage, "/internal/usage/increment", map[string]any{
+						"tenant_id": currentIdentity.Tenant.ID,
+						"metric":    "projects",
+						"amount":    -1,
+						"source":    "project-service",
+						"source_id": parts[0],
+					})
+				}
+				if len(parts) > 1 && parts[1] == "restore" {
+					_ = postServiceJSON(r.Context(), usage, "/internal/usage/increment", map[string]any{
+						"tenant_id": currentIdentity.Tenant.ID,
+						"metric":    "projects",
+						"amount":    1,
+						"source":    "project-service",
+						"source_id": parts[0],
+					})
+				}
+			}
+			writeRawJSON(w, status, result)
+		default:
+			writeJSON(w, stdhttp.StatusMethodNotAllowed, map[string]string{"code": "METHOD_NOT_ALLOWED", "message": "Method is not allowed.", "correlation_id": middleware.CorrelationIDFromContext(r.Context())})
+		}
+	}
+}
+
+func handleListLabels(auth authProxy, projects serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		proxyServiceJSON(w, r, projects, stdhttp.MethodGet, "/internal/projects/labels", withTenantQuery(currentIdentity), nil)
+	}
+}
+
+func handleCreateLabel(auth authProxy, projects serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		body, ok := readObjectBody(w, r)
+		if !ok {
+			return
+		}
+		body["tenant_id"] = currentIdentity.Tenant.ID
+		proxyServiceJSON(w, r, projects, stdhttp.MethodPost, "/internal/projects/labels", nil, body)
+	}
+}
+
+func handleCurrentUsage(auth authProxy, usage serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		proxyServiceJSON(w, r, usage, stdhttp.MethodGet, "/internal/usage/current", withTenantQuery(currentIdentity), nil)
+	}
+}
+
+func handleAuditLogs(auth authProxy, audit serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		query := r.URL.Query()
+		query.Set("tenant_id", currentIdentity.Tenant.ID)
+		proxyServiceJSON(w, r, audit, stdhttp.MethodGet, "/internal/audit/logs", query, nil)
 	}
 }
 
@@ -170,4 +458,308 @@ func copyHeader(target stdhttp.Header, source stdhttp.Header, key string) {
 	if value := source.Get(key); value != "" {
 		target.Set(key, value)
 	}
+}
+
+func authenticate(w stdhttp.ResponseWriter, r *stdhttp.Request, auth authProxy) (identity, bool) {
+	authorization := r.Header.Get("Authorization")
+	if authorization == "" {
+		writeJSON(w, stdhttp.StatusUnauthorized, map[string]string{
+			"code":           "UNAUTHORIZED",
+			"message":        "Authentication is required.",
+			"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+		})
+		return identity{}, false
+	}
+
+	request, err := stdhttp.NewRequestWithContext(r.Context(), stdhttp.MethodGet, auth.baseURL+"/internal/auth/me", nil)
+	if err != nil {
+		writeJSON(w, stdhttp.StatusInternalServerError, map[string]string{
+			"code":           "GATEWAY_AUTH_ERROR",
+			"message":        "failed to create identity request",
+			"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+		})
+		return identity{}, false
+	}
+	request.Header.Set("Authorization", authorization)
+	request.Header.Set("X-Correlation-Id", middleware.CorrelationIDFromContext(r.Context()))
+
+	response, err := auth.client.Do(request)
+	if err != nil {
+		writeJSON(w, stdhttp.StatusServiceUnavailable, map[string]string{
+			"code":           "AUTH_SERVICE_UNAVAILABLE",
+			"message":        "authentication service is unavailable",
+			"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+		})
+		return identity{}, false
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != stdhttp.StatusOK {
+		w.Header().Set("Content-Type", response.Header.Get("Content-Type"))
+		w.WriteHeader(response.StatusCode)
+		_, _ = io.Copy(w, response.Body)
+		return identity{}, false
+	}
+
+	var currentIdentity identity
+	if err := json.NewDecoder(response.Body).Decode(&currentIdentity); err != nil {
+		writeJSON(w, stdhttp.StatusUnauthorized, map[string]string{
+			"code":           "UNAUTHORIZED",
+			"message":        "Session payload is invalid.",
+			"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+		})
+		return identity{}, false
+	}
+	return currentIdentity, true
+}
+
+func readServiceJSON[T any](ctx context.Context, proxy serviceProxy, method, path string, query url.Values, body any) (T, error) {
+	var zero T
+	responseBody, status, err := serviceJSON(ctx, proxy, method, path, query, body)
+	if err != nil {
+		return zero, err
+	}
+	if status >= 400 {
+		return zero, serviceError{status: status, body: responseBody}
+	}
+
+	payload, err := json.Marshal(responseBody)
+	if err != nil {
+		return zero, err
+	}
+	var value T
+	if err := json.Unmarshal(payload, &value); err != nil {
+		return zero, err
+	}
+	return value, nil
+}
+
+func proxyServiceJSON(w stdhttp.ResponseWriter, r *stdhttp.Request, proxy serviceProxy, method, path string, query url.Values, body any) {
+	responseBody, status, err := serviceJSON(r.Context(), proxy, method, path, query, body)
+	if err != nil {
+		writeUpstreamError(w, r, proxy, err)
+		return
+	}
+	writeRawJSON(w, status, responseBody)
+}
+
+func serviceJSON(ctx context.Context, proxy serviceProxy, method, path string, query url.Values, body any) (map[string]any, int, error) {
+	var requestBody io.Reader
+	if body != nil {
+		payload, err := json.Marshal(body)
+		if err != nil {
+			return nil, 0, err
+		}
+		requestBody = bytes.NewReader(payload)
+	}
+
+	targetURL := proxy.baseURL + path
+	if len(query) > 0 {
+		targetURL += "?" + query.Encode()
+	}
+	request, err := stdhttp.NewRequestWithContext(ctx, method, targetURL, requestBody)
+	if err != nil {
+		return nil, 0, err
+	}
+	request.Header.Set("Content-Type", "application/json")
+
+	response, err := proxy.client.Do(request)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode == stdhttp.StatusNoContent {
+		return map[string]any{}, response.StatusCode, nil
+	}
+
+	var responseBody map[string]any
+	if err := json.NewDecoder(response.Body).Decode(&responseBody); err != nil {
+		return nil, 0, err
+	}
+	return responseBody, response.StatusCode, nil
+}
+
+func postServiceJSON(ctx context.Context, proxy serviceProxy, path string, body any) error {
+	_, status, err := serviceJSON(ctx, proxy, stdhttp.MethodPost, path, nil, body)
+	if err != nil {
+		return err
+	}
+	if status >= 400 {
+		return serviceError{status: status}
+	}
+	return nil
+}
+
+func readObjectBody(w stdhttp.ResponseWriter, r *stdhttp.Request) (map[string]any, bool) {
+	body, err := readOptionalObjectBody(r)
+	if err != nil {
+		writeJSON(w, stdhttp.StatusBadRequest, map[string]string{
+			"code":           "VALIDATION_ERROR",
+			"message":        "Request body is invalid.",
+			"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+		})
+		return nil, false
+	}
+	if body == nil {
+		body = map[string]any{}
+	}
+	return body, true
+}
+
+func readOptionalObjectBody(r *stdhttp.Request) (map[string]any, error) {
+	defer r.Body.Close()
+	if r.Body == nil {
+		return nil, nil
+	}
+	var body map[string]any
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return body, nil
+}
+
+func writeRawJSON(w stdhttp.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func writeUpstreamError(w stdhttp.ResponseWriter, r *stdhttp.Request, proxy serviceProxy, err error) {
+	var upstream serviceError
+	if errors.As(err, &upstream) {
+		writeRawJSON(w, upstream.status, upstream.body)
+		return
+	}
+
+	writeJSON(w, stdhttp.StatusServiceUnavailable, map[string]string{
+		"code":           strings.ToUpper(strings.ReplaceAll(proxy.serviceName, "-", "_")) + "_UNAVAILABLE",
+		"message":        proxy.serviceName + " is unavailable",
+		"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+	})
+}
+
+type serviceError struct {
+	status int
+	body   map[string]any
+}
+
+func (e serviceError) Error() string {
+	return "upstream service returned an error"
+}
+
+func withTenantQuery(currentIdentity identity, extras ...string) url.Values {
+	query := url.Values{}
+	query.Set("tenant_id", currentIdentity.Tenant.ID)
+	for i := 0; i+1 < len(extras); i += 2 {
+		query.Set(extras[i], extras[i+1])
+	}
+	return query
+}
+
+func projectLimitExceeded(ctx context.Context, currentIdentity identity, projects serviceProxy, usage serviceProxy) (bool, error) {
+	stats, err := readServiceJSON[projectStats](ctx, projects, stdhttp.MethodGet, "/internal/projects/stats", withTenantQuery(currentIdentity), nil)
+	if err != nil {
+		return false, err
+	}
+	currentUsage, err := readServiceJSON[usageSummary](ctx, usage, stdhttp.MethodGet, "/internal/usage/current", withTenantQuery(currentIdentity), nil)
+	if err != nil {
+		return false, err
+	}
+	for _, metric := range currentUsage.Metrics {
+		if strings.EqualFold(metric.Metric, "projects") && metric.Limit > 0 {
+			return stats.Active >= metric.Limit, nil
+		}
+	}
+	return false, nil
+}
+
+func appendAudit(ctx context.Context, audit serviceProxy, currentIdentity identity, action, entityType, entityID string, metadata any) error {
+	return postServiceJSON(ctx, audit, "/internal/audit/logs", map[string]any{
+		"tenant_id":      currentIdentity.Tenant.ID,
+		"actor_user_id":  currentIdentity.User.ID,
+		"action":         action,
+		"entity_type":    entityType,
+		"entity_id":      entityID,
+		"metadata":       metadata,
+		"correlation_id": "",
+		"trace_id":       "",
+	})
+}
+
+func auditActionForProjectSubroute(parts []string) string {
+	if len(parts) < 2 {
+		return "PROJECT_UPDATED"
+	}
+	switch parts[1] {
+	case "archive":
+		return "PROJECT_ARCHIVED"
+	case "restore":
+		return "PROJECT_RESTORED"
+	case "tasks":
+		return "PROJECT_TASK_CHANGED"
+	case "notes":
+		return "PROJECT_NOTE_CREATED"
+	case "members":
+		return "PROJECT_MEMBER_ASSIGNED"
+	default:
+		return "PROJECT_UPDATED"
+	}
+}
+
+func dashboardAlerts(stats projectStats, usage usageSummary) []map[string]any {
+	alerts := make([]map[string]any, 0)
+	if stats.Blocked > 0 {
+		alerts = append(alerts, map[string]any{
+			"code":     "BLOCKED_PROJECTS",
+			"severity": "CRITICAL",
+			"message":  "There are blocked projects that need attention.",
+			"count":    stats.Blocked,
+		})
+	}
+	if stats.AtRisk > 0 {
+		alerts = append(alerts, map[string]any{
+			"code":     "AT_RISK_PROJECTS",
+			"severity": "WARNING",
+			"message":  "There are projects marked at risk.",
+			"count":    stats.AtRisk,
+		})
+	}
+	if stats.Overdue > 0 {
+		alerts = append(alerts, map[string]any{
+			"code":     "OVERDUE_PROJECTS",
+			"severity": "WARNING",
+			"message":  "There are active projects past their due date.",
+			"count":    stats.Overdue,
+		})
+	}
+	for _, metric := range usage.Metrics {
+		if metric.Limit > 0 && metric.CurrentUsage*100/metric.Limit >= 80 {
+			alerts = append(alerts, map[string]any{
+				"code":     "USAGE_THRESHOLD",
+				"severity": "WARNING",
+				"message":  "A usage metric is above 80 percent.",
+				"metric":   metric.Metric,
+			})
+		}
+	}
+	return alerts
+}
+
+func stringFromMap(value map[string]any, key string) string {
+	if raw, ok := value[key].(string); ok {
+		return raw
+	}
+	return ""
+}
+
+func splitPath(path string) []string {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) == 1 && parts[0] == "" {
+		return nil
+	}
+	return parts
 }

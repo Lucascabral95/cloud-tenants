@@ -2,9 +2,12 @@ COMPOSE_FILE := deploy/compose/docker-compose.yml
 TF_DIR := infra/terraform/envs/dev
 export DOCKER_CONFIG := $(CURDIR)/.docker
 export BUILDX_NO_DEFAULT_ATTESTATIONS := 1
+API_SERVICES := gateway project-service usage-service audit-service
+NEST_SERVICES := auth-service billing-service saga-orchestrator
+INFRA_SERVICES := postgres redis rabbitmq prometheus grafana loki tempo
 
 .PHONY: help doctor install lint build test ci clean clean-deps \
-	dev dev-up dev-build-up dev-recreate-web dev-recreate-nest dev-down dev-restart dev-reset dev-ps dev-logs rabbitmq-reset docker-config docker-build docker-build-web docker-build-web-no-cache docker-build-nest docker-build-nest-no-cache docker-build-no-cache infra-up infra-down \
+	dev dev-up dev-build-up dev-recreate-web dev-recreate-api dev-recreate-nest dev-refresh-api dev-down dev-restart dev-reset dev-ps dev-logs rabbitmq-reset docker-config docker-build docker-build-web docker-build-web-no-cache docker-build-api docker-build-api-no-cache docker-build-nest docker-build-nest-no-cache docker-build-no-cache infra-up infra-down \
 	go-test go-build gateway-run tenant-run usage-run project-run audit-run \
 	node-test node-lint node-build web-dev auth-dev billing-dev saga-dev \
 	proto-lint proto-generate proto-generate-ts db-migrate db-migrate-auth db-migrate-tenant db-migrate-billing db-migrate-usage db-migrate-project db-migrate-audit db-migrate-saga db-migrate-notification \
@@ -26,7 +29,9 @@ help:
 	@echo "  make dev-up            Start the full local Docker stack without rebuilding"
 	@echo "  make dev-build-up      Build images, then start the full local Docker stack"
 	@echo "  make dev-recreate-web  Recreate the Next.js web container"
+	@echo "  make dev-recreate-api  Recreate Gateway, Project, Usage and Audit containers"
 	@echo "  make dev-recreate-nest Recreate Auth, Billing and Saga containers"
+	@echo "  make dev-refresh-api   Rebuild and recreate Gateway, Project, Usage and Audit"
 	@echo "  make dev-down          Stop the full local Docker stack"
 	@echo "  make dev-restart       Restart the full local Docker stack"
 	@echo "  make dev-reset         Stop stack and remove compose volumes"
@@ -37,6 +42,8 @@ help:
 	@echo "  make docker-build      Build all Docker images"
 	@echo "  make docker-build-web  Build only the Next.js web image"
 	@echo "  make docker-build-web-no-cache Build only the Next.js web image without cache"
+	@echo "  make docker-build-api  Build only Gateway, Project, Usage and Audit images"
+	@echo "  make docker-build-api-no-cache Build only Gateway, Project, Usage and Audit images without cache"
 	@echo "  make docker-build-nest Build Auth, Billing and Saga images"
 	@echo "  make docker-build-nest-no-cache Build Auth, Billing and Saga images without cache"
 	@echo "  make docker-build-no-cache Build all Docker images without cache"
@@ -107,8 +114,13 @@ dev-build-up:
 dev-recreate-web:
 	docker compose -f $(COMPOSE_FILE) up -d --force-recreate web
 
+dev-recreate-api:
+	docker compose -f $(COMPOSE_FILE) up -d --force-recreate $(API_SERVICES)
+
 dev-recreate-nest:
-	docker compose -f $(COMPOSE_FILE) up -d --force-recreate auth-service billing-service saga-orchestrator
+	docker compose -f $(COMPOSE_FILE) up -d --force-recreate $(NEST_SERVICES)
+
+dev-refresh-api: docker-build-api dev-recreate-api
 
 dev-down:
 	docker compose -f $(COMPOSE_FILE) down
@@ -139,20 +151,26 @@ docker-build-web:
 docker-build-web-no-cache:
 	docker compose -f $(COMPOSE_FILE) build --no-cache web
 
+docker-build-api:
+	docker compose -f $(COMPOSE_FILE) build $(API_SERVICES)
+
+docker-build-api-no-cache:
+	docker compose -f $(COMPOSE_FILE) build --no-cache $(API_SERVICES)
+
 docker-build-nest:
-	docker compose -f $(COMPOSE_FILE) build auth-service billing-service saga-orchestrator
+	docker compose -f $(COMPOSE_FILE) build $(NEST_SERVICES)
 
 docker-build-nest-no-cache:
-	docker compose -f $(COMPOSE_FILE) build --no-cache auth-service billing-service saga-orchestrator
+	docker compose -f $(COMPOSE_FILE) build --no-cache $(NEST_SERVICES)
 
 docker-build-no-cache:
 	docker compose -f $(COMPOSE_FILE) build --no-cache
 
 infra-up:
-	docker compose -f $(COMPOSE_FILE) up -d postgres redis rabbitmq prometheus grafana loki tempo
+	docker compose -f $(COMPOSE_FILE) up -d $(INFRA_SERVICES)
 
 infra-down:
-	docker compose -f $(COMPOSE_FILE) stop postgres redis rabbitmq prometheus grafana loki tempo
+	docker compose -f $(COMPOSE_FILE) stop $(INFRA_SERVICES)
 
 go-test:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-go.ps1

@@ -1,12 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createProjectSchema } from "@/features/projects/schemas/project.schemas";
-import { createDemoProject, listDemoProjects, type Project } from "@/shared/api/demo-data";
 import { createIdempotencyKey } from "@/shared/api/idempotency";
-import { gatewayFetch, getToken, isDemoToken, jsonError, readJson, shouldUseDemoFallback } from "../_lib/gateway";
-
-type ProjectsResponse = {
-  items: Project[];
-};
+import type { Project, ProjectsResponse } from "@/features/projects/api/projects.api";
+import { authHeaders, gatewayErrorResponse, gatewayFetch, getToken, jsonError, readJson } from "../_lib/gateway";
 
 export async function GET(request: NextRequest) {
   const token = getToken(request);
@@ -15,31 +11,17 @@ export async function GET(request: NextRequest) {
     return jsonError(401, "UNAUTHORIZED", "Authentication is required.");
   }
 
-  if (isDemoToken(token)) {
-    return NextResponse.json({ items: listDemoProjects() });
-  }
-
   try {
-    const gatewayResponse = await gatewayFetch("/projects", {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
+    const gatewayResponse = await gatewayFetch(`/projects${request.nextUrl.search}`, {
+      headers: authHeaders(token)
     });
 
     if (gatewayResponse.ok) {
       return NextResponse.json(await readJson<ProjectsResponse>(gatewayResponse));
     }
 
-    if (shouldUseDemoFallback(gatewayResponse.status)) {
-      return NextResponse.json({ items: listDemoProjects() });
-    }
-
-    return jsonError(gatewayResponse.status, "PROJECTS_FAILED", "Could not load projects.");
+    return gatewayErrorResponse(gatewayResponse, "PROJECTS_FAILED", "Could not load projects.");
   } catch {
-    if (shouldUseDemoFallback()) {
-      return NextResponse.json({ items: listDemoProjects() });
-    }
-
     return jsonError(503, "GATEWAY_UNAVAILABLE", "Gateway is unavailable.");
   }
 }
@@ -57,22 +39,12 @@ export async function POST(request: NextRequest) {
     return jsonError(400, "VALIDATION_ERROR", payload.error.issues[0]?.message ?? "Invalid project request.");
   }
 
-  if (isDemoToken(token)) {
-    const result = createDemoProject(payload.data.name);
-    if ("error" in result) {
-      return NextResponse.json(result.error, { status: 409 });
-    }
-
-    return NextResponse.json(result.project, { status: 201 });
-  }
-
   try {
     const gatewayResponse = await gatewayFetch("/projects", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
+      headers: authHeaders(token, {
         "Idempotency-Key": createIdempotencyKey("create-project")
-      },
+      }),
       body: JSON.stringify(payload.data)
     });
 
@@ -80,26 +52,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(await readJson<Project>(gatewayResponse), { status: 201 });
     }
 
-    if (shouldUseDemoFallback(gatewayResponse.status)) {
-      const result = createDemoProject(payload.data.name);
-      if ("error" in result) {
-        return NextResponse.json(result.error, { status: 409 });
-      }
-
-      return NextResponse.json(result.project, { status: 201 });
-    }
-
-    return jsonError(gatewayResponse.status, "PROJECT_CREATE_FAILED", "Could not create project.");
+    return gatewayErrorResponse(gatewayResponse, "PROJECT_CREATE_FAILED", "Could not create project.");
   } catch {
-    if (shouldUseDemoFallback()) {
-      const result = createDemoProject(payload.data.name);
-      if ("error" in result) {
-        return NextResponse.json(result.error, { status: 409 });
-      }
-
-      return NextResponse.json(result.project, { status: 201 });
-    }
-
     return jsonError(503, "GATEWAY_UNAVAILABLE", "Gateway is unavailable.");
   }
 }

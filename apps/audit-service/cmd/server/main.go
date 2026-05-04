@@ -10,7 +10,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lucas/cloud-tenants/apps/audit-service/internal/application"
+	"github.com/lucas/cloud-tenants/apps/audit-service/internal/httpapi"
 )
 
 func main() {
@@ -18,15 +20,32 @@ func main() {
 	service := application.NewService()
 	logger.Info("audit service scaffold ready", slog.Bool("service_initialized", service != nil))
 
-	runHealthServer("audit-service", getenv("AUDIT_HTTP_ADDR", ":8085"), logger)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := pgxpool.New(ctx, getenv("AUDIT_DATABASE_URL", "postgresql://cloudtenants:cloudtenants@localhost:5432/audit_db?sslmode=disable"))
+	if err != nil {
+		logger.Error("database pool creation failed", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+
+	store := httpapi.NewStore(pool)
+	defer store.Close()
+	if err := store.Ping(ctx); err != nil {
+		logger.Error("database ping failed", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+
+	runHTTPServer(ctx, "audit-service", getenv("AUDIT_HTTP_ADDR", ":8085"), logger, store)
 }
 
-func runHealthServer(serviceName, addr string, logger *slog.Logger) {
+func runHTTPServer(ctx context.Context, serviceName, addr string, logger *slog.Logger, store *httpapi.Store) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok","service":"` + serviceName + `"}`))
 	})
+	httpapi.NewServer(store).Register(mux)
 
 	server := &http.Server{
 		Addr:              addr,
@@ -34,12 +53,9 @@ func runHealthServer(serviceName, addr string, logger *slog.Logger) {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
 	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("health server listening", slog.String("addr", addr))
+		logger.Info("http server listening", slog.String("addr", addr))
 		errCh <- server.ListenAndServe()
 	}()
 

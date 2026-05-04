@@ -104,10 +104,50 @@ paths:
                 $ref: "#/components/schemas/Tenant"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /dashboard/summary:
+    get:
+      summary: Return operational summary for the active tenant
+      operationId: getDashboardSummary
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /projects:
     get:
       summary: List projects for the active tenant
       operationId: listProjects
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ProjectStatus"
+        - name: priority
+          in: query
+          schema:
+            $ref: "#/components/schemas/ProjectPriority"
+        - name: label
+          in: query
+          schema:
+            type: string
+        - name: owner
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [updated_desc, created_desc, due_asc, priority_desc, name_asc]
       responses:
         "200":
           description: Projects
@@ -115,12 +155,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, stats]
                 properties:
                   items:
                     type: array
                     items:
                       $ref: "#/components/schemas/Project"
+                  stats:
+                    $ref: "#/components/schemas/ProjectStats"
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:
@@ -143,6 +185,163 @@ paths:
                 $ref: "#/components/schemas/Project"
         "409":
           $ref: "#/components/responses/PlanLimitExceeded"
+  /projects/labels:
+    get:
+      summary: List project labels for the active tenant
+      operationId: listProjectLabels
+      responses:
+        "200":
+          description: Project labels
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ProjectLabel"
+    post:
+      summary: Create a project label
+      operationId: createProjectLabel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectLabelRequest"
+      responses:
+        "201":
+          description: Project label created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectLabel"
+  /projects/{project_id}:
+    get:
+      summary: Return project detail
+      operationId: getProject
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Project detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectDetail"
+    patch:
+      summary: Update project metadata
+      operationId: updateProject
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectRequest"
+      responses:
+        "200":
+          description: Project updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+  /projects/{project_id}/archive:
+    post:
+      summary: Archive a project
+      operationId: archiveProject
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Project archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+  /projects/{project_id}/restore:
+    post:
+      summary: Restore an archived project
+      operationId: restoreProject
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Project restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+  /projects/{project_id}/tasks:
+    post:
+      summary: Create a project task
+      operationId: createProjectTask
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectTaskRequest"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTask"
+  /projects/{project_id}/tasks/{task_id}:
+    patch:
+      summary: Update a project task
+      operationId: updateProjectTask
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectTaskRequest"
+      responses:
+        "200":
+          description: Task updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTask"
+  /projects/{project_id}/notes:
+    post:
+      summary: Add an internal project note
+      operationId: createProjectNote
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectNoteRequest"
+      responses:
+        "201":
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectNote"
   /usage/current:
     get:
       summary: Return current tenant usage
@@ -210,6 +409,13 @@ components:
       required: false
       schema:
         type: string
+    ProjectId:
+      name: project_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     BadRequest:
       description: Invalid request
@@ -316,9 +522,57 @@ components:
         status:
           type: string
           enum: [ONBOARDING, ACTIVE, TRIAL, SUSPENDED, CANCELLED, ONBOARDING_FAILED]
+    DashboardSummary:
+      type: object
+      required: [user, tenant, roles, project_stats, recent_projects, usage, audit_logs, alerts]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        tenant:
+          $ref: "#/components/schemas/Tenant"
+        roles:
+          type: array
+          items:
+            type: string
+        project_stats:
+          $ref: "#/components/schemas/ProjectStats"
+        recent_projects:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+        usage:
+          $ref: "#/components/schemas/UsageSummary"
+        audit_logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLog"
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardAlert"
+    DashboardAlert:
+      type: object
+      required: [code, severity, message]
+      properties:
+        code:
+          type: string
+        severity:
+          type: string
+          enum: [INFO, WARNING, CRITICAL]
+        message:
+          type: string
+    ProjectStatus:
+      type: string
+      enum: [ACTIVE, PAUSED, COMPLETED, ARCHIVED]
+    ProjectPriority:
+      type: string
+      enum: [LOW, MEDIUM, HIGH, URGENT]
+    ProjectHealth:
+      type: string
+      enum: [ON_TRACK, AT_RISK, BLOCKED]
     Project:
       type: object
-      required: [id, tenant_id, name, status, created_at]
+      required: [id, tenant_id, name, status, priority, health, created_by, created_at, updated_at]
       properties:
         id:
           type: string
@@ -328,12 +582,184 @@ components:
           format: uuid
         name:
           type: string
-        status:
+        description:
           type: string
-          enum: [ACTIVE, ARCHIVED]
+        status:
+          $ref: "#/components/schemas/ProjectStatus"
+        priority:
+          $ref: "#/components/schemas/ProjectPriority"
+        health:
+          $ref: "#/components/schemas/ProjectHealth"
+        due_date:
+          type: string
+          format: date
+        owner_user_id:
+          type: string
+          format: uuid
+        created_by:
+          type: string
+          format: uuid
+        archived_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
         created_at:
           type: string
           format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectLabel"
+        task_counts:
+          type: object
+          required: [total, done]
+          properties:
+            total:
+              type: integer
+            done:
+              type: integer
+    ProjectStats:
+      type: object
+      required: [total, active, completed, archived, at_risk, blocked, overdue]
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        completed:
+          type: integer
+        archived:
+          type: integer
+        at_risk:
+          type: integer
+        blocked:
+          type: integer
+        overdue:
+          type: integer
+    ProjectLabel:
+      type: object
+      required: [id, name, color]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        color:
+          type: string
+    ProjectTask:
+      type: object
+      required: [id, project_id, title, status, position, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          enum: [TODO, DONE]
+        assignee_user_id:
+          type: string
+          format: uuid
+        due_date:
+          type: string
+          format: date
+        position:
+          type: integer
+        completed_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ProjectNote:
+      type: object
+      required: [id, project_id, body, created_by, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+    ProjectMember:
+      type: object
+      required: [project_id, user_id, role, added_at]
+      properties:
+        project_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [OWNER, CONTRIBUTOR, VIEWER]
+        added_at:
+          type: string
+          format: date-time
+    ProjectActivity:
+      type: object
+      required: [id, project_id, action, occurred_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        actor_user_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        metadata:
+          type: object
+        occurred_at:
+          type: string
+          format: date-time
+    ProjectDetail:
+      type: object
+      required: [project, tasks, notes, members, activity]
+      properties:
+        project:
+          $ref: "#/components/schemas/Project"
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectTask"
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectNote"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectMember"
+        activity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectActivity"
     CreateProjectRequest:
       type: object
       required: [name]
@@ -342,6 +768,97 @@ components:
           type: string
           minLength: 2
           maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        priority:
+          $ref: "#/components/schemas/ProjectPriority"
+        due_date:
+          type: string
+          format: date
+        owner_user_id:
+          type: string
+          format: uuid
+        labels:
+          type: array
+          items:
+            type: string
+    UpdateProjectRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        status:
+          $ref: "#/components/schemas/ProjectStatus"
+        priority:
+          $ref: "#/components/schemas/ProjectPriority"
+        health:
+          $ref: "#/components/schemas/ProjectHealth"
+        due_date:
+          type: string
+          format: date
+        owner_user_id:
+          type: string
+          format: uuid
+        labels:
+          type: array
+          items:
+            type: string
+    CreateProjectLabelRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        color:
+          type: string
+    CreateProjectTaskRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 160
+        assignee_user_id:
+          type: string
+          format: uuid
+        due_date:
+          type: string
+          format: date
+    UpdateProjectTaskRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 160
+        status:
+          type: string
+          enum: [TODO, DONE]
+        assignee_user_id:
+          type: string
+          format: uuid
+        due_date:
+          type: string
+          format: date
+        position:
+          type: integer
+    CreateProjectNoteRequest:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 2
+          maxLength: 4000
     UpgradePlanRequest:
       type: object
       required: [target_plan_code]

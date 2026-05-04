@@ -25,7 +25,7 @@ flowchart LR
 
 ## MVP Services
 
-- `apps/web`: Next.js frontend, organized by product feature, with protected app routes, auth screens, reusable UI, TanStack Query, Zustand session state, Zod validation, and demo fallback while backend endpoints are still incomplete.
+- `apps/web`: Next.js frontend, organized by product feature, with protected app routes, auth screens, reusable UI, TanStack Query, Zustand session state, and Zod validation.
 - `apps/gateway`: Go REST edge gateway for authentication, routing, rate limiting, metrics, and correlation IDs.
 - `apps/auth-service`: NestJS identity, credentials, refresh sessions, tenant memberships, and RBAC.
 - `apps/tenant-service`: Go owner of tenant lifecycle and tenant status.
@@ -43,10 +43,10 @@ The web app is a SaaS operations console built with Next.js App Router, React, T
 
 Implemented routes:
 
-- `/auth/login`: login form with Zod validation and demo credentials.
+- `/auth/login`: workspace-scoped login form with Zod validation and real session cookies.
 - `/auth/register`: company registration form for tenant onboarding.
-- `/dashboard`: tenant, user, plan, usage, project, and audit overview.
-- `/projects`: project list and project creation form.
+- `/dashboard`: composed tenant operations summary from project, usage and audit services.
+- `/projects`: operations hub with filters, table and board views, detail drawer, tasks, notes, members, archive and restore.
 - `/usage`: current tenant usage by metric.
 - `/billing`: plan upgrade workflow entry point.
 - `/audit`: tenant audit log table.
@@ -57,15 +57,7 @@ Authentication flow:
 - The web app stores `ct_access_token` as an httpOnly app cookie.
 - Zustand stores the client session state.
 - Internal Next route handlers under `/api/*` proxy calls to the Gateway and attach credentials.
-- Demo fallback is enabled by default when Gateway endpoints return `501` or are unavailable. Disable it with `NEXT_PUBLIC_DEMO_FALLBACK=false`.
-
-Default demo login:
-
-```text
-Email: owner@acme.test
-Password: CloudTenants123
-Workspace: acme
-```
+- The local Docker stack ships with `NEXT_PUBLIC_DEMO_FALLBACK=false`, so `/dashboard` and `/projects` only surface real backend responses.
 
 Frontend structure:
 
@@ -179,6 +171,9 @@ make infra-up                  # Start infrastructure services only
 make db-migrate                # Apply all service migrations
 make docker-build-web          # Build only the Next.js web image
 make dev-recreate-web          # Recreate only the Next.js web container
+make docker-build-api          # Build Gateway, Project, Usage and Audit images
+make dev-recreate-api          # Recreate Gateway, Project, Usage and Audit
+make dev-refresh-api           # Rebuild and recreate Gateway, Project, Usage and Audit
 make docker-build-nest         # Build Auth, Billing and Saga images
 make dev-recreate-nest         # Recreate Auth, Billing and Saga containers
 make rabbitmq-reset            # Remove only RabbitMQ container and local volume
@@ -190,6 +185,15 @@ If `http://localhost:3000/auth/login` returns `404` after frontend changes, rebu
 make docker-build-web
 make dev-recreate-web
 ```
+
+The `web` container runs from a bind mount and picks up source changes on `make dev-up`. The Go API services run from built images. After changing `gateway`, `project-service`, `usage-service` or `audit-service`, refresh only that API slice with:
+
+```powershell
+make docker-build-api
+make dev-recreate-api
+```
+
+If `/dashboard` or `/projects` reports that the route is declared but not implemented, the running API containers are stale. If the UI reports `SCHEMA_MIGRATION_REQUIRED`, run the matching service migration first and then recreate the API services.
 
 RabbitMQ uses a named Docker volume and a stable Erlang cookie to avoid local `.erlang.cookie` permission issues on Windows.
 
