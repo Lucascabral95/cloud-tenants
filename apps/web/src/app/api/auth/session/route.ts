@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { clearSessionCookie } from "../../_lib/gateway";
 import type { Session } from "@/features/auth/types";
 import { gatewayFetch, getRefreshToken, getToken, readJson, setRefreshCookie, setSessionCookie } from "../../_lib/gateway";
 
@@ -14,7 +15,9 @@ export async function GET(request: NextRequest) {
 
   const refreshToken = getRefreshToken(request);
   if (!refreshToken) {
-    return NextResponse.json(null);
+    const response = NextResponse.json(null);
+    clearSessionCookie(response);
+    return response;
   }
 
   try {
@@ -23,7 +26,11 @@ export async function GET(request: NextRequest) {
       body: JSON.stringify({ refresh_token: refreshToken })
     });
     if (!refreshResponse.ok) {
-      return NextResponse.json(null);
+      const response = NextResponse.json(null);
+      if (refreshResponse.status === 401) {
+        clearSessionCookie(response);
+      }
+      return response;
     }
 
     const refreshed = await readJson<{ access_token: string; refresh_token: string }>(refreshResponse);

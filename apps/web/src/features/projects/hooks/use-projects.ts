@@ -6,21 +6,24 @@ import { getProject, listProjectLabels, listProjects, type ProjectFilters } from
 export function useProjects(filters?: ProjectFilters) {
   return useQuery({
     queryKey: ["projects", filters],
-    queryFn: () => listProjects(filters)
+    queryFn: ({ signal }) => listProjects(filters, { signal }),
+    staleTime: 20_000
   });
 }
 
 export function useProject(projectId: string | null) {
   return useQuery({
     queryKey: ["projects", "detail", projectId],
-    queryFn: () => getProject(projectId as string),
-    enabled: Boolean(projectId)
+    queryFn: ({ signal }) => getProject(projectId as string, { signal }),
+    enabled: Boolean(projectId),
+    staleTime: 20_000
   });
 }
 
 export function useProjectLabels() {
   return useQuery({
     queryKey: ["projects", "labels"],
-    queryFn: listProjectLabels
+    queryFn: ({ signal }) => listProjectLabels({ signal }),
+    staleTime: 300_000
   });
 }

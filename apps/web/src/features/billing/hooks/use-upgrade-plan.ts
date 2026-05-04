@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getErrorMessage } from "@/shared/api/errors";
-import { upgradePlan, type PlanCode } from "../api/billing.api";
+import { upgradePlan, type UpgradePlanCode } from "../api/billing.api";
 
 export function useUpgradePlan() {
   const queryClient = useQueryClient();
@@ -13,7 +13,12 @@ export function useUpgradePlan() {
     mutationFn: upgradePlan,
     onMutate: () => setError(null),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["billing-summary"] });
+      await queryClient.invalidateQueries({ queryKey: ["billing-plans"] });
+      await queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
       await queryClient.invalidateQueries({ queryKey: ["usage"] });
+      await queryClient.invalidateQueries({ queryKey: ["usage-events"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
       await queryClient.invalidateQueries({ queryKey: ["tenant"] });
     },
     onError: (mutationError) => setError(getErrorMessage(mutationError))
@@ -23,6 +28,7 @@ export function useUpgradePlan() {
     error,
     isSubmitting: mutation.isPending,
     isSuccess: mutation.isSuccess,
-    upgradeTo: (target_plan_code: PlanCode) => mutation.mutate({ target_plan_code })
+    result: mutation.data ?? null,
+    upgradeTo: (target_plan_code: UpgradePlanCode) => mutation.mutate({ target_plan_code })
   };
 }

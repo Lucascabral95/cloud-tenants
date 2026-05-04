@@ -6,6 +6,7 @@ import { getCurrentUsage } from "../api/usage.api";
 export function useCurrentUsage() {
   return useQuery({
     queryKey: ["usage"],
-    queryFn: getCurrentUsage
+    queryFn: ({ signal }) => getCurrentUsage({ signal }),
+    staleTime: 20_000
   });
 }

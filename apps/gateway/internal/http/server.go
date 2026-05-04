@@ -28,6 +28,7 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 	mux.Handle("GET /metrics", observability.MetricsHandler(cfg.ServiceName))
 
 	authProxy := newAuthProxy(cfg.AuthHTTPURL)
+	billingProxy := newServiceProxy(cfg.BillingHTTPURL, "billing-service")
 	projectProxy := newServiceProxy(cfg.ProjectHTTPURL, "project-service")
 	usageProxy := newServiceProxy(cfg.UsageHTTPURL, "usage-service")
 	auditProxy := newServiceProxy(cfg.AuditHTTPURL, "audit-service")
@@ -39,13 +40,18 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 	mux.HandleFunc("GET /api/v1/me", authProxy.handle("/internal/auth/me"))
 	mux.HandleFunc("GET /api/v1/auth/onboarding-status/", authProxy.handleOnboardingStatus)
 	mux.HandleFunc("GET /api/v1/dashboard/summary", handleDashboardSummary(authProxy, projectProxy, usageProxy, auditProxy))
-	mux.HandleFunc("GET /api/v1/projects", handleListProjects(authProxy, projectProxy))
+	mux.HandleFunc("GET /api/v1/projects", handleListProjects(authProxy, projectProxy, usageProxy))
 	mux.HandleFunc("POST /api/v1/projects", handleCreateProject(authProxy, projectProxy, usageProxy, auditProxy))
-	mux.HandleFunc("GET /api/v1/projects/labels", handleListLabels(authProxy, projectProxy))
-	mux.HandleFunc("POST /api/v1/projects/labels", handleCreateLabel(authProxy, projectProxy))
+	mux.HandleFunc("GET /api/v1/projects/labels", handleListLabels(authProxy, projectProxy, usageProxy))
+	mux.HandleFunc("POST /api/v1/projects/labels", handleCreateLabel(authProxy, projectProxy, usageProxy))
 	mux.HandleFunc("/api/v1/projects/", handleProjectSubroutes(authProxy, projectProxy, usageProxy, auditProxy))
 	mux.HandleFunc("GET /api/v1/usage/current", handleCurrentUsage(authProxy, usageProxy))
-	mux.HandleFunc("GET /api/v1/audit/logs", handleAuditLogs(authProxy, auditProxy))
+	mux.HandleFunc("GET /api/v1/usage/events", handleUsageEvents(authProxy, usageProxy))
+	mux.HandleFunc("GET /api/v1/billing/summary", handleBillingSummary(authProxy, billingProxy))
+	mux.HandleFunc("GET /api/v1/billing/plans", handleBillingPlans(authProxy, billingProxy))
+	mux.HandleFunc("GET /api/v1/billing/invoices", handleBillingInvoices(authProxy, billingProxy))
+	mux.HandleFunc("POST /api/v1/billing/upgrade", handleBillingUpgrade(authProxy, billingProxy, usageProxy))
+	mux.HandleFunc("GET /api/v1/audit/logs", handleAuditLogs(authProxy, auditProxy, usageProxy))
 
 	for _, route := range mvpRoutes() {
 		mux.HandleFunc(route, notImplementedHandler)
@@ -108,7 +114,6 @@ func writeJSON(w stdhttp.ResponseWriter, status int, body any) {
 func mvpRoutes() []string {
 	return []string{
 		"GET /api/v1/tenants/current",
-		"POST /api/v1/billing/upgrade",
 	}
 }
 
@@ -130,10 +135,12 @@ type identity struct {
 type usageSummary struct {
 	TenantID string `json:"tenant_id"`
 	Period   string `json:"period"`
+	ResetAt  string `json:"reset_at"`
 	Metrics  []struct {
 		Metric       string `json:"metric"`
 		CurrentUsage int64  `json:"current_usage"`
 		Limit        int64  `json:"limit"`
+		IsUnlimited  bool   `json:"is_unlimited"`
 	} `json:"metrics"`
 }
 
@@ -172,6 +179,10 @@ func handleDashboardSummary(auth authProxy, projects serviceProxy, usage service
 		if !ok {
 			return
 		}
+		if err := consumeMonthlyRequest(r.Context(), r, usage, currentIdentity); err != nil {
+			writeUpstreamError(w, r, usage, err)
+			return
+		}
 
 		projectStatsResponse, err := readServiceJSON[projectStats](r.Context(), projects, stdhttp.MethodGet, "/internal/projects/stats", withTenantQuery(currentIdentity), nil)
 		if err != nil {
@@ -202,10 +213,14 @@ func handleDashboardSummary(auth authProxy, projects serviceProxy, usage service
 	}
 }
 
-func handleListProjects(auth authProxy, projects serviceProxy) stdhttp.HandlerFunc {
+func handleListProjects(auth authProxy, projects serviceProxy, usage serviceProxy) stdhttp.HandlerFunc {
 	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		currentIdentity, ok := authenticate(w, r, auth)
 		if !ok {
+			return
+		}
+		if err := consumeMonthlyRequest(r.Context(), r, usage, currentIdentity); err != nil {
+			writeUpstreamError(w, r, usage, err)
 			return
 		}
 		targetQuery := r.URL.Query()
@@ -240,6 +255,10 @@ func handleCreateProject(auth authProxy, projects serviceProxy, usage servicePro
 			})
 			return
 		}
+		if err := consumeMonthlyRequest(r.Context(), r, usage, currentIdentity); err != nil {
+			writeUpstreamError(w, r, usage, err)
+			return
+		}
 
 		project, status, err := serviceJSON(r.Context(), projects, stdhttp.MethodPost, "/internal/projects", nil, body)
 		if err != nil {
@@ -268,6 +287,10 @@ func handleProjectSubroutes(auth authProxy, projects serviceProxy, usage service
 	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		currentIdentity, ok := authenticate(w, r, auth)
 		if !ok {
+			return
+		}
+		if err := consumeMonthlyRequest(r.Context(), r, usage, currentIdentity); err != nil {
+			writeUpstreamError(w, r, usage, err)
 			return
 		}
 
@@ -343,20 +366,28 @@ func handleProjectSubroutes(auth authProxy, projects serviceProxy, usage service
 	}
 }
 
-func handleListLabels(auth authProxy, projects serviceProxy) stdhttp.HandlerFunc {
+func handleListLabels(auth authProxy, projects serviceProxy, usage serviceProxy) stdhttp.HandlerFunc {
 	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		currentIdentity, ok := authenticate(w, r, auth)
 		if !ok {
+			return
+		}
+		if err := consumeMonthlyRequest(r.Context(), r, usage, currentIdentity); err != nil {
+			writeUpstreamError(w, r, usage, err)
 			return
 		}
 		proxyServiceJSON(w, r, projects, stdhttp.MethodGet, "/internal/projects/labels", withTenantQuery(currentIdentity), nil)
 	}
 }
 
-func handleCreateLabel(auth authProxy, projects serviceProxy) stdhttp.HandlerFunc {
+func handleCreateLabel(auth authProxy, projects serviceProxy, usage serviceProxy) stdhttp.HandlerFunc {
 	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		currentIdentity, ok := authenticate(w, r, auth)
 		if !ok {
+			return
+		}
+		if err := consumeMonthlyRequest(r.Context(), r, usage, currentIdentity); err != nil {
+			writeUpstreamError(w, r, usage, err)
 			return
 		}
 		body, ok := readObjectBody(w, r)
@@ -378,10 +409,106 @@ func handleCurrentUsage(auth authProxy, usage serviceProxy) stdhttp.HandlerFunc 
 	}
 }
 
-func handleAuditLogs(auth authProxy, audit serviceProxy) stdhttp.HandlerFunc {
+func handleUsageEvents(auth authProxy, usage serviceProxy) stdhttp.HandlerFunc {
 	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		currentIdentity, ok := authenticate(w, r, auth)
 		if !ok {
+			return
+		}
+		query := r.URL.Query()
+		query.Set("tenant_id", currentIdentity.Tenant.ID)
+		proxyServiceJSON(w, r, usage, stdhttp.MethodGet, "/internal/usage/events", query, nil)
+	}
+}
+
+func handleBillingSummary(auth authProxy, billing serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		proxyServiceJSON(w, r, billing, stdhttp.MethodGet, "/internal/billing/summary", withTenantQuery(currentIdentity), nil)
+	}
+}
+
+func handleBillingPlans(auth authProxy, billing serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		_, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		proxyServiceJSON(w, r, billing, stdhttp.MethodGet, "/internal/billing/plans", nil, nil)
+	}
+}
+
+func handleBillingInvoices(auth authProxy, billing serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		query := r.URL.Query()
+		query.Set("tenant_id", currentIdentity.Tenant.ID)
+		proxyServiceJSON(w, r, billing, stdhttp.MethodGet, "/internal/billing/invoices", query, nil)
+	}
+}
+
+func handleBillingUpgrade(auth authProxy, billing serviceProxy, usage serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+
+		body, ok := readObjectBody(w, r)
+		if !ok {
+			return
+		}
+		body["tenant_id"] = currentIdentity.Tenant.ID
+		body["changed_by"] = currentIdentity.User.ID
+		body["idempotency_key"] = r.Header.Get("Idempotency-Key")
+
+		result, status, err := serviceJSON(r.Context(), billing, stdhttp.MethodPost, "/internal/billing/upgrade", nil, body)
+		if err != nil {
+			writeUpstreamError(w, r, billing, err)
+			return
+		}
+		if status >= 400 {
+			writeRawJSON(w, status, result)
+			return
+		}
+
+		planCode := stringFromMap(result, "newPlanCode")
+		if planCode == "" {
+			planCode = stringFromAny(body["target_plan_code"])
+		}
+		if planCode != "" {
+			if _, syncStatus, syncErr := serviceJSON(r.Context(), usage, stdhttp.MethodPost, "/internal/usage/plan-limits/sync", nil, map[string]any{
+				"tenant_id": currentIdentity.Tenant.ID,
+				"plan_code": planCode,
+			}); syncErr != nil || syncStatus >= 400 {
+				writeJSON(w, stdhttp.StatusServiceUnavailable, map[string]any{
+					"code":           "USAGE_PLAN_SYNC_FAILED",
+					"message":        "The billing plan was updated, but usage limits could not be synchronized yet. Retry the same upgrade request.",
+					"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+					"billing":        result,
+				})
+				return
+			}
+		}
+
+		writeRawJSON(w, stdhttp.StatusOK, result)
+	}
+}
+
+func handleAuditLogs(auth authProxy, audit serviceProxy, usage serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+		if err := consumeMonthlyRequest(r.Context(), r, usage, currentIdentity); err != nil {
+			writeUpstreamError(w, r, usage, err)
 			return
 		}
 		query := r.URL.Query()
@@ -562,6 +689,7 @@ func serviceJSON(ctx context.Context, proxy serviceProxy, method, path string, q
 		return nil, 0, err
 	}
 	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Correlation-Id", middleware.CorrelationIDFromContext(ctx))
 
 	response, err := proxy.client.Do(request)
 	if err != nil {
@@ -670,7 +798,7 @@ func projectLimitExceeded(ctx context.Context, currentIdentity identity, project
 		return false, err
 	}
 	for _, metric := range currentUsage.Metrics {
-		if strings.EqualFold(metric.Metric, "projects") && metric.Limit > 0 {
+		if strings.EqualFold(metric.Metric, "projects") && !metric.IsUnlimited && metric.Limit > 0 {
 			return stats.Active >= metric.Limit, nil
 		}
 	}
@@ -737,7 +865,7 @@ func dashboardAlerts(stats projectStats, usage usageSummary) []map[string]any {
 		})
 	}
 	for _, metric := range usage.Metrics {
-		if metric.Limit > 0 && metric.CurrentUsage*100/metric.Limit >= 80 {
+		if !metric.IsUnlimited && metric.Limit > 0 && metric.CurrentUsage*100/metric.Limit >= 80 {
 			alerts = append(alerts, map[string]any{
 				"code":     "USAGE_THRESHOLD",
 				"severity": "WARNING",
@@ -762,4 +890,28 @@ func splitPath(path string) []string {
 		return nil
 	}
 	return parts
+}
+
+func consumeMonthlyRequest(ctx context.Context, r *stdhttp.Request, usage serviceProxy, currentIdentity identity) error {
+	responseBody, status, err := serviceJSON(ctx, usage, stdhttp.MethodPost, "/internal/usage/consume", nil, map[string]any{
+		"tenant_id": currentIdentity.Tenant.ID,
+		"metric":    "monthly_requests",
+		"amount":    1,
+		"source":    r.Method + " " + r.URL.Path,
+		"source_id": middleware.CorrelationIDFromContext(ctx),
+	})
+	if err != nil {
+		return err
+	}
+	if status >= 400 {
+		return serviceError{status: status, body: responseBody}
+	}
+	return nil
+}
+
+func stringFromAny(value any) string {
+	if raw, ok := value.(string); ok {
+		return raw
+	}
+	return ""
 }
