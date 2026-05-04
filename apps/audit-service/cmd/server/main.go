@@ -45,7 +45,7 @@ func runHTTPServer(ctx context.Context, serviceName, addr string, logger *slog.L
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok","service":"` + serviceName + `"}`))
 	})
-	httpapi.NewServer(store).Register(mux)
+	httpapi.NewServer(store, getenv("INTERNAL_API_TOKEN", "")).Register(mux)
 
 	server := &http.Server{
 		Addr:              addr,

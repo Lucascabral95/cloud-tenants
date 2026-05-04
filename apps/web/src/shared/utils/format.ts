@@ -40,7 +40,7 @@ export function formatCurrency(valueInCents: number, currency = "USD") {
 type UsageEventPresentation = {
   title: string;
   detail: string;
-  method: string;
+  action: string;
   surface: string;
 };
 
@@ -50,7 +50,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
     return {
       title: normalizeEventLabel(source),
       detail: "Internal system activity",
-      method: "SYSTEM",
+      action: "Processed",
       surface: "Platform"
     };
   }
@@ -62,7 +62,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
     return {
       title: "Dashboard summary loaded",
       detail: "Workspace health, metrics and alerts",
-      method,
+      action: "Viewed",
       surface: "Dashboard"
     };
   }
@@ -71,7 +71,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
     return {
       title: method === "POST" ? "Project created" : "Projects list loaded",
       detail: method === "POST" ? "New project entered the workspace" : "Operations hub project feed",
-      method,
+      action: method === "POST" ? "Created" : "Viewed",
       surface: "Projects"
     };
   }
@@ -80,7 +80,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
     return {
       title: "Project labels loaded",
       detail: "Label catalog for project workflows",
-      method,
+      action: "Viewed",
       surface: "Projects"
     };
   }
@@ -90,7 +90,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
       return {
         title: "Project archived",
         detail: "Project removed from active capacity",
-        method,
+        action: "Archived",
         surface: "Projects"
       };
     }
@@ -99,7 +99,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
       return {
         title: "Project restored",
         detail: "Project returned to active capacity",
-        method,
+        action: "Restored",
         surface: "Projects"
       };
     }
@@ -108,7 +108,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
       return {
         title: "Project task updated",
         detail: "Checklist activity inside project delivery",
-        method,
+        action: method === "POST" ? "Created" : "Updated",
         surface: "Projects"
       };
     }
@@ -117,7 +117,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
       return {
         title: "Project note added",
         detail: "Internal note recorded for the project",
-        method,
+        action: "Created",
         surface: "Projects"
       };
     }
@@ -126,7 +126,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
       return {
         title: "Project member updated",
         detail: "Project access or ownership changed",
-        method,
+        action: "Updated",
         surface: "Projects"
       };
     }
@@ -134,7 +134,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
     return {
       title: method === "PATCH" ? "Project updated" : "Project detail opened",
       detail: method === "PATCH" ? "Project metadata or status changed" : "Project detail view loaded",
-      method,
+      action: method === "PATCH" ? "Updated" : "Viewed",
       surface: "Projects"
     };
   }
@@ -143,7 +143,7 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
     return {
       title: "Audit logs loaded",
       detail: "Critical actions and compliance events",
-      method,
+      action: "Viewed",
       surface: "Audit"
     };
   }
@@ -151,9 +151,25 @@ export function formatUsageEventSource(source: string): UsageEventPresentation {
   return {
     title: normalizeEventLabel(path),
     detail: path,
-    method,
+    action: mapMethodToAction(method),
     surface: "Platform"
   };
+}
+
+function mapMethodToAction(method: string) {
+  switch (method) {
+    case "GET":
+      return "Viewed";
+    case "POST":
+      return "Created";
+    case "PATCH":
+    case "PUT":
+      return "Updated";
+    case "DELETE":
+      return "Deleted";
+    default:
+      return "Processed";
+  }
 }
 
 function normalizeEventLabel(value: string) {
