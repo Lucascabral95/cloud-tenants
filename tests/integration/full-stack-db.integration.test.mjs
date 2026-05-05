@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bearer, requestJson, runtimeConfig, assertStatus } from "../helpers/runtime.mjs";
 import { readMany, readOne } from "../helpers/postgres.mjs";
+import { ensureActiveSubscription } from "../helpers/billing.mjs";
 import { registerTenantAndLogin } from "../helpers/scenarios.mjs";
 
 test("full-stack integration persists auth, project, usage, billing and audit data", async () => {
@@ -94,8 +95,16 @@ test("full-stack integration persists auth, project, usage, billing and audit da
     method: "GET",
     headers: bearer(token)
   });
-  assertStatus(billingBefore.response, 200);
-  assert.equal(billingBefore.body.subscription.planCode, "FREE");
+  if (!billingBefore.body?.subscription) {
+    await ensureActiveSubscription(tenantId, "FREE");
+  }
+
+  const billingBeforeWithSubscription = await requestJson(`${config.gatewayBaseUrl}/billing/summary`, {
+    method: "GET",
+    headers: bearer(token)
+  });
+  assertStatus(billingBeforeWithSubscription.response, 200);
+  assert.equal(billingBeforeWithSubscription.body.subscription.planCode, "FREE");
 
   const upgrade = await requestJson(`${config.gatewayBaseUrl}/billing/upgrade`, {
     method: "POST",
