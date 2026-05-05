@@ -53,6 +53,100 @@ describe("TenantOnboardingWorkflow", () => {
     expect(result.status).toBe("RUNNING");
     expect(result.steps).toHaveLength(6);
   });
+
+  it("returns cached response when idempotent onboarding request was already completed", async () => {
+    const sagaInstancesRepository = createSagaInstancesRepositoryMock();
+    const sagaStepsRepository = createSagaStepsRepositoryMock();
+    const sagaEventsRepository = createSagaEventsRepositoryMock();
+    const workflow = new TenantOnboardingWorkflow(
+      createUnitOfWorkMock(),
+      sagaInstancesRepository,
+      sagaStepsRepository,
+      sagaEventsRepository,
+      createIdempotencyRepositoryMock({
+        reserve: jest.fn().mockImplementation(async (operation: string, key: string, requestHash: string) => ({
+          operation,
+          key,
+          requestHash,
+          responsePayload: {
+            sagaId: "cached-saga-1",
+            status: "RUNNING",
+            steps: [
+              { name: "CREATE_TENANT", status: "PENDING", attempts: 0 },
+              { name: "CREATE_OWNER_USER", status: "PENDING", attempts: 0 },
+              { name: "CREATE_SUBSCRIPTION", status: "PENDING", attempts: 0 },
+              { name: "INITIALIZE_USAGE_QUOTA", status: "PENDING", attempts: 0 },
+              { name: "ACTIVATE_TENANT", status: "PENDING", attempts: 0 },
+              { name: "PUBLISH_ONBOARDING_COMPLETED", status: "PENDING", attempts: 0 }
+            ]
+          },
+          status: "COMPLETED",
+          expiresAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date()
+        }))
+      })
+    );
+
+    const result = await workflow.start({
+      companyName: "Acme",
+      tenantSlug: "acme",
+      ownerEmail: "owner@example.com",
+      ownerPassword: "strong-password",
+      ownerFullName: "Owner User",
+      initialPlanCode: "FREE",
+      idempotencyKey: "register-company-002"
+    });
+
+    expect(result).toEqual({
+      sagaId: "cached-saga-1",
+      status: "RUNNING",
+      steps: [
+        { name: "CREATE_TENANT", status: "PENDING", attempts: 0 },
+        { name: "CREATE_OWNER_USER", status: "PENDING", attempts: 0 },
+        { name: "CREATE_SUBSCRIPTION", status: "PENDING", attempts: 0 },
+        { name: "INITIALIZE_USAGE_QUOTA", status: "PENDING", attempts: 0 },
+        { name: "ACTIVATE_TENANT", status: "PENDING", attempts: 0 },
+        { name: "PUBLISH_ONBOARDING_COMPLETED", status: "PENDING", attempts: 0 }
+      ]
+    });
+    expect(sagaInstancesRepository.createRunningInstance).not.toHaveBeenCalled();
+    expect(sagaStepsRepository.createStep).not.toHaveBeenCalled();
+    expect(sagaEventsRepository.appendEvent).not.toHaveBeenCalled();
+  });
+
+  it("rejects reused idempotency keys with a different request hash", async () => {
+    const workflow = new TenantOnboardingWorkflow(
+      createUnitOfWorkMock(),
+      createSagaInstancesRepositoryMock(),
+      createSagaStepsRepositoryMock(),
+      createSagaEventsRepositoryMock(),
+      createIdempotencyRepositoryMock({
+        reserve: jest.fn().mockResolvedValue({
+          operation: "saga.start-tenant-onboarding",
+          key: "register-company-003",
+          requestHash: "different-request-hash",
+          responsePayload: null,
+          status: "PENDING",
+          expiresAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date()
+        })
+      })
+    );
+
+    await expect(
+      workflow.start({
+        companyName: "Acme",
+        tenantSlug: "acme",
+        ownerEmail: "owner@example.com",
+        ownerPassword: "strong-password",
+        ownerFullName: "Owner User",
+        initialPlanCode: "FREE",
+        idempotencyKey: "register-company-003"
+      })
+    ).rejects.toThrow("idempotency key was reused with a different request");
+  });
 });
 
 function createUnitOfWorkMock() {
@@ -108,7 +202,7 @@ function createSagaEventsRepositoryMock() {
   } as any;
 }
 
-function createIdempotencyRepositoryMock() {
+function createIdempotencyRepositoryMock(overrides: Record<string, unknown> = {}) {
   return {
     reserve: jest.fn().mockImplementation(async (operation: string, key: string, requestHash: string) => ({
       operation,
@@ -120,6 +214,7 @@ function createIdempotencyRepositoryMock() {
       createdAt: new Date(),
       updatedAt: new Date()
     })),
-    markCompleted: jest.fn().mockResolvedValue(undefined)
+    markCompleted: jest.fn().mockResolvedValue(undefined),
+    ...overrides
   } as any;
 }

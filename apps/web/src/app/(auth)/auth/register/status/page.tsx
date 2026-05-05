@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
@@ -9,6 +10,14 @@ import { getOnboardingStatus } from "@/features/auth/api/auth.api";
 const terminalFailureStatuses = new Set(["FAILED", "COMPENSATED", "COMPENSATION_FAILED"]);
 
 export default function RegisterStatusPage() {
+  return (
+    <Suspense fallback={<RegisterStatusFallback />}>
+      <RegisterStatusContent />
+    </Suspense>
+  );
+}
+
+function RegisterStatusContent() {
   const searchParams = useSearchParams();
   const sagaId = searchParams.get("saga_id") ?? "";
   const query = useQuery({
@@ -61,6 +70,20 @@ export default function RegisterStatusPage() {
             Esperando finalizacion
           </button>
         )}
+      </div>
+    </AuthShell>
+  );
+}
+
+function RegisterStatusFallback() {
+  return (
+    <AuthShell title="Preparando tu workspace" subtitle="Estamos creando el tenant, el owner y la sesion inicial de la empresa.">
+      <div className="rounded-md border border-[#e1dfdd] bg-white p-4 shadow-[0_1px_2px_rgba(15,15,15,0.04)]">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium text-[#111111]">Estado</p>
+          <span className="text-sm font-medium text-[#2383e2]">PENDING</span>
+        </div>
+        <p className="mt-4 text-sm text-[#787774]">Cargando estado del onboarding...</p>
       </div>
     </AuthShell>
   );

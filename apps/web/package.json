@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test": "echo \"web tests are not implemented yet\""
+    "test": "node ../../node_modules/jest/bin/jest.js --config ./jest.config.cjs --runInBand --passWithNoTests"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.64.0",
