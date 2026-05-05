@@ -7,19 +7,19 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-$composeFile = Join-Path $repoRoot "deploy\compose\docker-compose.yml"
+$composeFile = Join-Path $repoRoot "deploy/compose/docker-compose.yml"
 $postgresUser = if ($env:POSTGRES_USER) { $env:POSTGRES_USER } else { "cloudtenants" }
 $postgresPassword = if ($env:POSTGRES_PASSWORD) { $env:POSTGRES_PASSWORD } else { "cloudtenants" }
 
 $services = @(
-  @{ Name = "auth"; Database = "auth_db"; MigrationsPath = Join-Path $repoRoot "apps\auth-service\migrations" },
-  @{ Name = "tenant"; Database = "tenant_db"; MigrationsPath = Join-Path $repoRoot "apps\tenant-service\migrations" },
-  @{ Name = "billing"; Database = "billing_db"; MigrationsPath = Join-Path $repoRoot "apps\billing-service\migrations" },
-  @{ Name = "usage"; Database = "usage_db"; MigrationsPath = Join-Path $repoRoot "apps\usage-service\migrations" },
-  @{ Name = "project"; Database = "project_db"; MigrationsPath = Join-Path $repoRoot "apps\project-service\migrations" },
-  @{ Name = "audit"; Database = "audit_db"; MigrationsPath = Join-Path $repoRoot "apps\audit-service\migrations" },
-  @{ Name = "saga"; Database = "orchestrator_db"; MigrationsPath = Join-Path $repoRoot "apps\saga-orchestrator\migrations" },
-  @{ Name = "notification"; Database = "notification_db"; MigrationsPath = Join-Path $repoRoot "apps\notification-service\migrations" }
+  @{ Name = "auth"; Database = "auth_db"; MigrationsPath = Join-Path $repoRoot "apps/auth-service/migrations" },
+  @{ Name = "tenant"; Database = "tenant_db"; MigrationsPath = Join-Path $repoRoot "apps/tenant-service/migrations" },
+  @{ Name = "billing"; Database = "billing_db"; MigrationsPath = Join-Path $repoRoot "apps/billing-service/migrations" },
+  @{ Name = "usage"; Database = "usage_db"; MigrationsPath = Join-Path $repoRoot "apps/usage-service/migrations" },
+  @{ Name = "project"; Database = "project_db"; MigrationsPath = Join-Path $repoRoot "apps/project-service/migrations" },
+  @{ Name = "audit"; Database = "audit_db"; MigrationsPath = Join-Path $repoRoot "apps/audit-service/migrations" },
+  @{ Name = "saga"; Database = "orchestrator_db"; MigrationsPath = Join-Path $repoRoot "apps/saga-orchestrator/migrations" },
+  @{ Name = "notification"; Database = "notification_db"; MigrationsPath = Join-Path $repoRoot "apps/notification-service/migrations" }
 )
 
 if ($Service -ne "all") {

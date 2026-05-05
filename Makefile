@@ -8,7 +8,7 @@ INFRA_SERVICES := postgres redis rabbitmq prometheus grafana loki tempo
 
 .PHONY: help doctor install lint build test ci clean clean-deps \
 	dev dev-up dev-build-up dev-recreate-web dev-recreate-api dev-recreate-nest dev-refresh-api dev-down dev-restart dev-reset dev-ps dev-logs rabbitmq-reset docker-config docker-build docker-build-web docker-build-web-no-cache docker-build-api docker-build-api-no-cache docker-build-nest docker-build-nest-no-cache docker-build-no-cache infra-up infra-down \
-	go-test go-build gateway-run tenant-run usage-run project-run audit-run \
+	go-test go-race go-build contracts-test integration-test e2e-test smoke-test test-integration test-e2e test-smoke gateway-run tenant-run usage-run project-run audit-run \
 	node-test node-lint node-build web-dev auth-dev billing-dev saga-dev \
 	proto-lint proto-generate proto-generate-ts db-migrate db-migrate-auth db-migrate-tenant db-migrate-billing db-migrate-usage db-migrate-project db-migrate-audit db-migrate-saga db-migrate-notification \
 	tf-fmt tf-init tf-validate deploy-plan deploy-apply
@@ -19,7 +19,11 @@ help:
 	@echo "  make install           Install npm dependencies"
 	@echo "  make lint              Run TypeScript and protobuf lint checks"
 	@echo "  make build             Build TypeScript workspaces and Go services"
-	@echo "  make test              Run Go and TypeScript tests"
+	@echo "  make test              Run Go, TypeScript and contract tests"
+	@echo "  make test-integration  Run integration tests with real services and DB"
+	@echo "  make test-e2e          Run API E2E tests against gateway"
+	@echo "  make test-smoke        Run k6 smoke checks"
+	@echo "  make go-race           Run Go tests with race detector"
 	@echo "  make ci                Run the local CI validation suite"
 	@echo "  make clean             Remove generated build/cache artifacts"
 	@echo "  make clean-deps        Remove local dependencies and generated artifacts"
@@ -101,7 +105,7 @@ lint: node-lint proto-lint
 
 build: node-build go-build
 
-ci: lint test docker-config
+ci: lint test docker-config build
 
 dev: dev-up
 
@@ -174,6 +178,27 @@ infra-down:
 
 go-test:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-go.ps1
+
+go-race:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-go-race.ps1
+
+contracts-test:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-contracts.ps1
+
+integration-test:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-integration.ps1
+
+test-integration: integration-test
+
+e2e-test:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-e2e.ps1
+
+test-e2e: e2e-test
+
+smoke-test:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-smoke.ps1
+
+test-smoke: smoke-test
 
 go-build:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/build-go.ps1
@@ -271,4 +296,4 @@ clean:
 clean-deps:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/clean.ps1 -IncludeDependencies
 
-test: go-test node-test
+test: go-test node-test contracts-test
