@@ -9,6 +9,10 @@ on:
     - cron: "20 4 * * *"
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -133,7 +137,6 @@ jobs:
     name: Full-stack integration and E2E
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: github.event_name != 'pull_request'
     needs:
       - contracts-static
       - go-unit
