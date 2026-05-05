@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assertStatus, bearer, requestJson, runtimeConfig } from "../helpers/runtime.mjs";
 import { readMany } from "../helpers/postgres.mjs";
+import { ensureActiveSubscription } from "../helpers/billing.mjs";
 import { registerTenantAndLogin } from "../helpers/scenarios.mjs";
 
 function findMetric(metrics, metric) {
@@ -13,6 +14,7 @@ test("billing upgrade synchronizes usage limits for the tenant plan", async () =
   const setup = await registerTenantAndLogin({ slugPrefix: "plan-sync" });
   const token = setup.login.body.access_token;
   const tenantId = setup.login.body.tenant.id;
+  await ensureActiveSubscription(tenantId, "FREE");
 
   const usageBefore = await requestJson(`${config.gatewayBaseUrl}/usage/current`, {
     method: "GET",

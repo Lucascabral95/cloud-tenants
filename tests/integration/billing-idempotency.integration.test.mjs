@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bearer, requestJson, runtimeConfig, assertStatus } from "../helpers/runtime.mjs";
 import { readMany, readOne } from "../helpers/postgres.mjs";
+import { ensureActiveSubscription } from "../helpers/billing.mjs";
 import { registerTenantAndLogin } from "../helpers/scenarios.mjs";
 
 test("billing upgrade is idempotent for repeated keys and rejects conflicting payloads", async () => {
@@ -10,6 +11,7 @@ test("billing upgrade is idempotent for repeated keys and rejects conflicting pa
   const token = setup.login.body.access_token;
   const tenantId = setup.login.body.tenant.id;
   const key = `upgrade-${setup.tenantSlug}-idempotent`;
+  await ensureActiveSubscription(tenantId, "FREE");
 
   const firstUpgrade = await requestJson(`${config.gatewayBaseUrl}/billing/upgrade`, {
     method: "POST",

@@ -14,10 +14,14 @@ test("gateway returns 429 when monthly request quota is exhausted", async () => 
   await execute(
     "usage_db",
     `
-      UPDATE tenant_plan_limits
-      SET limit_value = 1, is_unlimited = false, enabled = true, updated_at = now()
-      WHERE tenant_id = $1::uuid
-        AND metric = 'monthly_requests'
+      INSERT INTO tenant_plan_limits (tenant_id, metric, limit_value, is_unlimited, enabled, updated_at)
+      VALUES ($1::uuid, 'monthly_requests', 1, false, true, now())
+      ON CONFLICT (tenant_id, metric)
+      DO UPDATE SET
+        limit_value = EXCLUDED.limit_value,
+        is_unlimited = EXCLUDED.is_unlimited,
+        enabled = EXCLUDED.enabled,
+        updated_at = now()
     `,
     [tenantId]
   );
