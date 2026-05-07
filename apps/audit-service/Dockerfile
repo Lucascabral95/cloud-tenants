@@ -6,7 +6,7 @@ RUN go mod download
 COPY . .
 RUN go build -o /out/audit-service ./cmd/server
 
-FROM alpine:3.21
+FROM alpine:3.23
 
 RUN adduser -D -g "" cloudtenants
 USER cloudtenants
