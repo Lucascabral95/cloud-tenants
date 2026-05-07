@@ -2,6 +2,8 @@
 
 CloudTenants uses a microservices architecture to demonstrate tenant isolation, ownership of data, distributed workflows, contracts, and observability.
 
+The root `ARCHITECTURE.md` is the public entry point. This document expands the internal rules and should be kept aligned with ADRs and service contracts.
+
 ## Boundaries
 
 - Auth owns users, credentials, sessions, invitations, memberships, and tenant-scoped roles.
@@ -27,3 +29,11 @@ CloudTenants uses a microservices architecture to demonstrate tenant isolation, 
 - Every tenant-scoped query filters by `tenant_id`.
 - Critical write operations are idempotent.
 - Events include `event_id`, `tenant_id`, `correlation_id`, and `schema_version`.
+
+## Supporting Documents
+
+- `service-catalog.md`: ownership, databases, ports and runtime responsibilities.
+- `data-flows.md`: critical request and workflow paths.
+- `tenant-isolation.md`: tenant isolation rules and test expectations.
+- `contracts.md`: REST, gRPC and event compatibility policy.
+- `eventing-and-outbox.md`: event publication and consumer reliability.

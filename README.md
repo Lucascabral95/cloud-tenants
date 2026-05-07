@@ -2,6 +2,14 @@
 
 CloudTenants is a production-style multi-tenant SaaS platform built as a microservices monorepo. The MVP focuses on tenant onboarding, plan limits, usage metering, billing workflows, auditability, contracts, and observability.
 
+## Documentation
+
+- [Architecture](ARCHITECTURE.md)
+- [Security](SECURITY.md)
+- [Testing](TESTING.md)
+- [Contributing](CONTRIBUTING.md)
+- [Documentation index](docs/README.md)
+
 ## Architecture
 
 External clients use REST through the API Gateway. Internal service-to-service calls use gRPC. Domain events flow through RabbitMQ with idempotent consumers and a reliable outbox for critical state changes.
@@ -237,6 +245,8 @@ Initial ADRs are stored in `docs/adr`:
 - ADR-002: Database per service.
 - ADR-003: Orchestrated saga for tenant onboarding.
 - ADR-004: Raw SQL over ORM in NestJS services.
+
+Additional architecture documents live under `docs/architecture`, and operational runbooks live under `docs/runbooks`.
 
 ## Roadmap
 

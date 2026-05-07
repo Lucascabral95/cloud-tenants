@@ -1,0 +1,24 @@
+# Default owner for repository-wide changes.
+* @Lucascabral95
+
+# Frontend
+/apps/web/ @Lucascabral95
+
+# Go services
+/apps/gateway/ @Lucascabral95
+/apps/tenant-service/ @Lucascabral95
+/apps/usage-service/ @Lucascabral95
+/apps/project-service/ @Lucascabral95
+/apps/audit-service/ @Lucascabral95
+
+# NestJS services
+/apps/auth-service/ @Lucascabral95
+/apps/billing-service/ @Lucascabral95
+/apps/saga-orchestrator/ @Lucascabral95
+
+# Contracts, migrations, CI, and docs
+/contracts/ @Lucascabral95
+/proto/ @Lucascabral95
+/scripts/ @Lucascabral95
+/.github/ @Lucascabral95
+/docs/ @Lucascabral95
