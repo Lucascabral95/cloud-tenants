@@ -10,6 +10,24 @@ make dev-up
 
 The web container uses a bind mount and should pick up source changes. Go and NestJS service containers run built images; after changing those services, rebuild and recreate the affected slice.
 
+## Prepare A Demo Runtime
+
+```powershell
+make demo-ready
+```
+
+This starts Docker Compose, applies every service migration, runs the local doctor, and seeds a reusable tenant through the Gateway.
+
+Seeded login:
+
+```text
+Workspace: acme-ops
+Email: owner@acme-ops.test
+Password: CloudTenants1!
+```
+
+The seed writes `.tmp/dev-seed.json` with tenant, owner, project IDs and useful URLs. It does not store the password in that file.
+
 ## Start Infrastructure Only
 
 ```powershell
@@ -47,6 +65,7 @@ make db-migrate
 
 ## Health Checks
 
+- Full local doctor: `make doctor`
 - Gateway: `http://localhost:8080/health`
 - PostgreSQL: `localhost:5432`
 - Redis: `localhost:6379`
@@ -75,6 +94,12 @@ If migrations fail because PostgreSQL is not running:
 ```powershell
 make infra-up
 make db-migrate
+```
+
+If the UI is empty or the demo account is missing:
+
+```powershell
+make seed-dev
 ```
 
 ## Development Order

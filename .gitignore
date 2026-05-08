@@ -50,6 +50,7 @@ gen/
 # Build outputs and local data
 .docker/
 .cache/
+.tmp/
 tmp/
 temp/
 

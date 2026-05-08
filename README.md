@@ -157,6 +157,14 @@ Copy `.env.example` to `.env`, then start infrastructure:
 make dev-up
 ```
 
+For a complete local demo-ready runtime, use:
+
+```powershell
+make demo-ready
+```
+
+This starts the stack, applies migrations, runs the operational doctor, and seeds a reusable demo tenant.
+
 Local services:
 
 - PostgreSQL: `localhost:5432`
@@ -171,6 +179,9 @@ Local services:
 Useful local commands:
 
 ```powershell
+make doctor                    # Diagnose local tools, Docker, ports, health and migrations
+make seed-dev                  # Create or reuse local demo data through the Gateway
+make demo-ready                # Start, migrate, diagnose and seed the local stack
 make dev-up                    # Start the full local Docker stack without rebuilding
 make dev-build-up              # Build images and start the full local Docker stack
 make dev-down                  # Stop the local Docker stack
@@ -204,6 +215,16 @@ make dev-recreate-api
 If `/dashboard` or `/projects` reports that the route is declared but not implemented, the running API containers are stale. If the UI reports `SCHEMA_MIGRATION_REQUIRED`, run the matching service migration first and then recreate the API services.
 
 RabbitMQ uses a named Docker volume and a stable Erlang cookie to avoid local `.erlang.cookie` permission issues on Windows.
+
+Default seeded demo credentials:
+
+```text
+Workspace: acme-ops
+Email: owner@acme-ops.test
+Password: CloudTenants1!
+```
+
+`make seed-dev` writes a non-sensitive summary to `.tmp/dev-seed.json`.
 
 ## Validation
 
