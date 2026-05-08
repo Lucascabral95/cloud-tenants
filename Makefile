@@ -6,7 +6,7 @@ API_SERVICES := gateway project-service usage-service audit-service
 NEST_SERVICES := auth-service billing-service saga-orchestrator
 INFRA_SERVICES := postgres redis rabbitmq prometheus grafana loki tempo
 
-.PHONY: help doctor install lint build test ci clean clean-deps \
+.PHONY: help doctor seed-dev demo-ready install lint build test ci clean clean-deps \
 	dev dev-up dev-build-up dev-recreate-web dev-recreate-api dev-recreate-nest dev-refresh-api dev-down dev-restart dev-reset dev-ps dev-logs rabbitmq-reset docker-config docker-build docker-build-web docker-build-web-no-cache docker-build-api docker-build-api-no-cache docker-build-nest docker-build-nest-no-cache docker-build-no-cache infra-up infra-down \
 	go-test go-race go-build contracts-test integration-test e2e-test smoke-test test-integration test-e2e test-smoke gateway-run tenant-run usage-run project-run audit-run \
 	node-test node-lint node-build web-dev auth-dev billing-dev saga-dev \
@@ -15,7 +15,9 @@ INFRA_SERVICES := postgres redis rabbitmq prometheus grafana loki tempo
 
 help:
 	@echo "CloudTenants commands:"
-	@echo "  make doctor            Show required tool versions"
+	@echo "  make doctor            Diagnose local tools, Docker, ports, health and migrations"
+	@echo "  make seed-dev          Create or reuse realistic local demo data"
+	@echo "  make demo-ready        Start stack, migrate DBs, diagnose runtime, and seed demo data"
 	@echo "  make install           Install npm dependencies"
 	@echo "  make lint              Run TypeScript and protobuf lint checks"
 	@echo "  make build             Build TypeScript workspaces and Go services"
@@ -87,16 +89,12 @@ help:
 	@echo "  make deploy-apply      Apply Terraform deployment plan"
 
 doctor:
-	@echo "Docker:"
-	@docker --version
-	@echo "Docker Compose:"
-	@docker compose version
-	@echo "Go:"
-	@go version
-	@echo "Node:"
-	@node --version
-	@echo "npm:"
-	@npm --version
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/doctor.ps1
+
+seed-dev:
+	node scripts/dev/seed-dev.mjs
+
+demo-ready: dev-up db-migrate doctor seed-dev
 
 install:
 	npm install
