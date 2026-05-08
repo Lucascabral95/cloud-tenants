@@ -1,102 +1,108 @@
 version: 2
+
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+      day: monday
+      time: "08:00"
+      timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled
+    labels:
+      - dependencies
+      - npm
+    commit-message:
+      prefix: chore
+      include: scope
     groups:
-      npm-minor-and-patch:
+      npm-dependencies:
+        patterns:
+          - "*"
         update-types:
           - minor
           - patch
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: gomod
-    directory: /apps/gateway
+    directories:
+      - /apps/gateway
+      - /apps/tenant-service
+      - /apps/usage-service
+      - /apps/project-service
+      - /apps/audit-service
     schedule:
       interval: weekly
-    open-pull-requests-limit: 3
-
-  - package-ecosystem: gomod
-    directory: /apps/tenant-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-
-  - package-ecosystem: gomod
-    directory: /apps/usage-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-
-  - package-ecosystem: gomod
-    directory: /apps/project-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-
-  - package-ecosystem: gomod
-    directory: /apps/audit-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-
-  - package-ecosystem: docker
-    directory: /apps/web
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
+      day: tuesday
+      time: "08:00"
+      timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled
+    labels:
+      - dependencies
+      - go
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      go-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: docker
-    directory: /apps/gateway
+    directories:
+      - /apps/web
+      - /apps/gateway
+      - /apps/auth-service
+      - /apps/billing-service
+      - /apps/saga-orchestrator
+      - /apps/tenant-service
+      - /apps/usage-service
+      - /apps/project-service
+      - /apps/audit-service
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
-
-  - package-ecosystem: docker
-    directory: /apps/auth-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
-
-  - package-ecosystem: docker
-    directory: /apps/billing-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
-
-  - package-ecosystem: docker
-    directory: /apps/saga-orchestrator
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
-
-  - package-ecosystem: docker
-    directory: /apps/tenant-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
-
-  - package-ecosystem: docker
-    directory: /apps/usage-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
-
-  - package-ecosystem: docker
-    directory: /apps/project-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
-
-  - package-ecosystem: docker
-    directory: /apps/audit-service
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
+      interval: monthly
+      time: "08:00"
+      timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled
+    labels:
+      - dependencies
+      - docker
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      docker-base-images:
+        patterns:
+          - "*"
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
+      interval: monthly
+      time: "08:00"
+      timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled
+    labels:
+      - dependencies
+      - github-actions
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      github-actions:
+        patterns:
+          - "*"
