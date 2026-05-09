@@ -4,9 +4,10 @@ services:
   web:
     build:
       context: ../../apps/web
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
     container_name: cloudtenants-web
     environment:
+      NODE_ENV: development
       NEXT_PUBLIC_GATEWAY_URL: http://gateway:8080/api/v1
       NEXT_PUBLIC_DEMO_FALLBACK: "false"
       CHOKIDAR_USEPOLLING: "true"
@@ -18,7 +19,7 @@ services:
     volumes:
       - ../../apps/web:/app
       - web-node-modules:/app/node_modules
-    command: sh -c "if [ ! -d node_modules/next ]; then npm install --ignore-scripts; fi && npm run dev -- --hostname 0.0.0.0"
+      - web-next-cache:/app/.next
     depends_on:
       - gateway
 
@@ -286,3 +287,4 @@ volumes:
   rabbitmq-data:
   grafana-data:
   web-node-modules:
+  web-next-cache:

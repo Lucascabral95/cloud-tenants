@@ -198,6 +198,28 @@ make dev-recreate-nest         # Recreate Auth, Billing and Saga containers
 make rabbitmq-reset            # Remove only RabbitMQ container and local volume
 ```
 
+## AWS Infrastructure
+
+Terraform lives in `infra/terraform` and provisions the AWS runtime:
+
+- ECS Fargate for web, gateway and backend services.
+- ECR repositories for container images.
+- RDS PostgreSQL with one database per service.
+- Secrets Manager for runtime secrets and database URLs.
+- Amazon MQ RabbitMQ, ElastiCache, ALB, CloudWatch and private service discovery.
+
+Useful AWS commands:
+
+```powershell
+make tf-validate
+make deploy-plan
+make deploy-apply
+make deploy-migrate
+make deploy-smoke
+```
+
+Read `docs/runbooks/aws-deployment.md` before applying infrastructure.
+
 If `http://localhost:3000/auth/login` returns `404` after frontend changes, rebuild and recreate only the web container:
 
 ```powershell
@@ -276,4 +298,4 @@ Additional architecture documents live under `docs/architecture`, and operationa
 3. Implement Auth, Tenant, Billing, Usage, Project, Audit, and Saga Orchestrator MVP flows.
 4. Add contract tests, integration tests with Testcontainers, and E2E flows.
 5. Add full observability with Prometheus, Grafana, Loki, and Tempo.
-6. Add CI/CD and Terraform AWS deployment.
+6. Harden CI/CD and AWS deployment workflows for production promotion.

@@ -31,6 +31,7 @@ This directory contains architecture, operations, and decision records for Cloud
 - `runbooks/ci-failure.md`: CI failure triage.
 - `runbooks/database-migrations.md`: migration workflow.
 - `runbooks/release.md`: release checklist.
+- `runbooks/aws-deployment.md`: Terraform and ECS/Fargate deployment flow.
 - `runbooks/auth-debugging.md`: auth/session debugging.
 
 ## ADRs

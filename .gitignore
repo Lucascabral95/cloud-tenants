@@ -20,7 +20,7 @@ desktop.ini
 *.crt
 *.p12
 *.pfx
-secrets/
+/secrets/
 
 # Go
 bin/
@@ -56,6 +56,8 @@ temp/
 
 # Terraform
 .terraform/
+infra/**/terraform.tfvars
+infra/**/*.auto.tfvars.json
 *.tfstate
 *.tfstate.*
 .terraform.lock.hcl
