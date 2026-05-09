@@ -1,3 +1,5 @@
+data "aws_caller_identity" "current" {}
+
 locals {
   name_prefix = "${var.project_name}-${var.environment}"
 
@@ -33,9 +35,13 @@ locals {
 
   service_discovery_domain = "${var.environment}.${var.project_name}.local"
   public_base_url          = var.certificate_arn == null ? "http://${module.alb.dns_name}" : "https://${module.alb.dns_name}"
+  repository_urls = {
+    for service in local.runtime_repositories :
+    service => "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.aws_region}.amazonaws.com/${local.name_prefix}/${service}"
+  }
 
   images = {
-    for service, repository_url in module.ecr.repository_urls :
+    for service, repository_url in local.repository_urls :
     service => "${repository_url}:${lookup(var.image_tags, service, "latest")}"
   }
 }
