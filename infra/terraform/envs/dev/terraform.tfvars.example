@@ -1,0 +1,34 @@
+project_name = "cloudtenants"
+environment  = "dev"
+aws_region   = "us-east-1"
+
+availability_zones = ["us-east-1a", "us-east-1b"]
+vpc_cidr           = "10.40.0.0/16"
+
+# Restrict this to your IP for real environments.
+allowed_http_cidr_blocks = ["0.0.0.0/0"]
+
+# Set this when you attach a real domain/certificate.
+certificate_arn = null
+
+rds_instance_class       = "db.t4g.small"
+rds_multi_az             = false
+rds_deletion_protection  = false
+desired_count_default    = 1
+log_retention_days       = 30
+enable_nat_gateway       = true
+single_nat_gateway       = true
+ecr_force_delete         = false
+
+image_tags = {
+  web               = "latest"
+  gateway           = "latest"
+  "auth-service"      = "latest"
+  "tenant-service"    = "latest"
+  "billing-service"   = "latest"
+  "usage-service"     = "latest"
+  "project-service"   = "latest"
+  "audit-service"     = "latest"
+  "saga-orchestrator" = "latest"
+  "db-migrator"       = "latest"
+}

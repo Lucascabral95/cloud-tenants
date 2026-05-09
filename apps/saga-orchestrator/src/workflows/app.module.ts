@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { HealthController } from "../health.controller";
 import { DatabaseModule } from "../infrastructure/database/database.module";
 import { IdempotencyRepository } from "./infrastructure/postgres/idempotency.repository";
 import { OutboxRepository } from "./infrastructure/postgres/outbox.repository";
@@ -12,6 +13,7 @@ import { TenantOnboardingWorkflow } from "./tenant-onboarding.workflow";
 
 @Module({
   imports: [DatabaseModule],
+  controllers: [HealthController],
   providers: [
     TenantOnboardingWorkflow,
     SagaInstancesRepository,

@@ -1,0 +1,17 @@
+FROM node:24-alpine
+
+WORKDIR /app
+
+ENV NODE_ENV=development
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV CHOKIDAR_USEPOLLING=true
+ENV WATCHPACK_POLLING=true
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+
+COPY package*.json ./
+RUN npm install --ignore-scripts
+
+EXPOSE 3000
+
+CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]

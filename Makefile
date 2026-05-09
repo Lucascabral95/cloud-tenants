@@ -1,5 +1,6 @@
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 TF_DIR := infra/terraform/envs/dev
+TF_BOOTSTRAP_DIR := infra/terraform/bootstrap
 export DOCKER_CONFIG := $(CURDIR)/.docker
 export BUILDX_NO_DEFAULT_ATTESTATIONS := 1
 API_SERVICES := gateway project-service usage-service audit-service
@@ -11,7 +12,8 @@ INFRA_SERVICES := postgres redis rabbitmq prometheus grafana loki tempo
 	go-test go-race go-build contracts-test integration-test e2e-test smoke-test test-integration test-e2e test-smoke gateway-run tenant-run usage-run project-run audit-run \
 	node-test node-lint node-build web-dev auth-dev billing-dev saga-dev \
 	proto-lint proto-generate proto-generate-ts db-migrate db-migrate-auth db-migrate-tenant db-migrate-billing db-migrate-usage db-migrate-project db-migrate-audit db-migrate-saga db-migrate-notification \
-	tf-fmt tf-init tf-validate deploy-plan deploy-apply
+	tf-fmt tf-bootstrap-init tf-bootstrap-plan tf-bootstrap-apply tf-init tf-validate deploy-plan deploy-apply deploy-migrate deploy-smoke docker-build-db-migrator \
+	aws-first-time-setup aws-deploy aws-setup-files aws-bootstrap-init aws-bootstrap-plan aws-bootstrap-apply aws-import-github-oidc aws-print-github-role aws-infra-init aws-infra-validate aws-deploy-plan aws-deploy-apply aws-run-migrations aws-smoke-test aws-print-urls
 
 help:
 	@echo "CloudTenants commands:"
@@ -82,11 +84,30 @@ help:
 	@echo "  make db-migrate-notification Run Notification service migrations"
 	@echo ""
 	@echo "Deployment:"
+	@echo "  make aws-first-time-setup Prepare Terraform files, initialize bootstrap and create AWS deploy role"
+	@echo "  make aws-deploy        Deploy infrastructure, run migrations, smoke test and print URLs"
+	@echo "  make aws-setup-files   Create local Terraform tfvars files from project defaults"
+	@echo "  make aws-bootstrap-init Initialize AWS Terraform bootstrap"
+	@echo "  make aws-bootstrap-plan Preview AWS remote-state and GitHub OIDC bootstrap"
+	@echo "  make aws-bootstrap-apply Create AWS remote-state and GitHub OIDC deploy role"
+	@echo "  make aws-import-github-oidc Import an existing GitHub OIDC provider into Terraform state"
+	@echo "  make aws-print-github-role Print GitHub Actions AWS deploy role ARN"
+	@echo "  make aws-deploy-plan   Preview AWS infrastructure changes"
+	@echo "  make aws-deploy-apply  Apply AWS infrastructure changes"
+	@echo "  make aws-run-migrations Run database migrations in AWS ECS"
+	@echo "  make aws-smoke-test    Check deployed AWS web and gateway health"
+	@echo "  make aws-print-urls    Print deployed web and gateway URLs"
 	@echo "  make tf-fmt            Format Terraform files"
+	@echo "  make tf-bootstrap-init Initialize Terraform remote-state bootstrap"
+	@echo "  make tf-bootstrap-plan Plan Terraform remote-state bootstrap"
+	@echo "  make tf-bootstrap-apply Apply Terraform remote-state bootstrap"
 	@echo "  make tf-init           Initialize Terraform dev environment"
 	@echo "  make tf-validate       Validate Terraform dev environment"
 	@echo "  make deploy-plan       Create Terraform deployment plan"
 	@echo "  make deploy-apply      Apply Terraform deployment plan"
+	@echo "  make deploy-migrate    Run AWS ECS database migrator task"
+	@echo "  make deploy-smoke      Run smoke checks against AWS Terraform outputs"
+	@echo "  make docker-build-db-migrator Build the database migrator image"
 
 doctor:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/doctor.ps1
@@ -276,6 +297,15 @@ db-migrate-notification:
 tf-fmt:
 	terraform -chdir=infra/terraform fmt -recursive
 
+tf-bootstrap-init:
+	terraform -chdir=$(TF_BOOTSTRAP_DIR) init
+
+tf-bootstrap-plan: tf-bootstrap-init
+	terraform -chdir=$(TF_BOOTSTRAP_DIR) plan
+
+tf-bootstrap-apply: tf-bootstrap-init
+	terraform -chdir=$(TF_BOOTSTRAP_DIR) apply
+
 tf-init:
 	terraform -chdir=$(TF_DIR) init
 
@@ -287,6 +317,50 @@ deploy-plan: tf-init tf-validate
 
 deploy-apply: tf-init tf-validate
 	terraform -chdir=$(TF_DIR) apply
+
+deploy-migrate:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/run-ecs-migrator.ps1 -TerraformDir $(TF_DIR)
+
+deploy-smoke:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/smoke-aws.ps1 -TerraformDir $(TF_DIR)
+
+aws-setup-files:
+	powershell -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Test-Path 'infra/terraform/envs/dev/terraform.tfvars')) { Copy-Item 'infra/terraform/envs/dev/terraform.tfvars.example' 'infra/terraform/envs/dev/terraform.tfvars' }; if (-not (Test-Path 'infra/terraform/bootstrap/terraform.tfvars')) { @('project_name       = \"cloudtenants\"','aws_region         = \"us-east-1\"','state_bucket_name  = \"cloudtenants-terraform-state-lucascabral95\"','lock_table_name    = \"cloudtenants-terraform-locks\"','github_repository  = \"Lucascabral95/cloud-tenants\"','github_branch      = \"main\"') | Set-Content -Path 'infra/terraform/bootstrap/terraform.tfvars' -Encoding ascii }; Write-Host 'Terraform local files are ready.'"
+
+aws-bootstrap-init: aws-setup-files tf-bootstrap-init
+
+aws-bootstrap-plan: aws-setup-files tf-bootstrap-plan
+
+aws-bootstrap-apply: aws-setup-files tf-bootstrap-apply
+
+aws-import-github-oidc: aws-setup-files tf-bootstrap-init
+	powershell -NoProfile -ExecutionPolicy Bypass -Command "$$accountId = aws sts get-caller-identity --query Account --output text; if ($$LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($$accountId)) { throw 'Could not read AWS account id.' }; $$providerArn = \"arn:aws:iam::$${accountId}:oidc-provider/token.actions.githubusercontent.com\"; terraform -chdir='$(TF_BOOTSTRAP_DIR)' import aws_iam_openid_connect_provider.github $$providerArn"
+
+aws-first-time-setup: aws-bootstrap-apply aws-print-github-role
+
+aws-print-github-role:
+	terraform -chdir=$(TF_BOOTSTRAP_DIR) output -raw github_deploy_role_arn
+
+aws-infra-init: tf-init
+
+aws-infra-validate: tf-validate
+
+aws-deploy-plan: deploy-plan
+
+aws-deploy-apply: deploy-apply
+
+aws-run-migrations: deploy-migrate
+
+aws-smoke-test: deploy-smoke
+
+aws-deploy: aws-deploy-apply aws-run-migrations aws-smoke-test aws-print-urls
+
+aws-print-urls:
+	terraform -chdir=$(TF_DIR) output web_url
+	terraform -chdir=$(TF_DIR) output gateway_url
+
+docker-build-db-migrator:
+	docker build -f infra/docker/db-migrator/Dockerfile -t cloudtenants-db-migrator:local .
 
 clean:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/clean.ps1
