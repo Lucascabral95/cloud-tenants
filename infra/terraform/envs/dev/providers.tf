@@ -12,8 +12,13 @@ terraform {
     }
   }
 
-  # Configure this after running infra/terraform/bootstrap.
-  # backend "s3" {}
+  backend "s3" {
+    bucket         = "cloudtenants-terraform-state-lucascabral95"
+    key            = "cloudtenants/dev/terraform.tfstate"
+    region         = "us-east-1"
+    dynamodb_table = "cloudtenants-terraform-locks"
+    encrypt        = true
+  }
 }
 
 provider "aws" {

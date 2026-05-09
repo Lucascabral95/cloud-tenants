@@ -36,9 +36,45 @@ jobs:
           terraform_version: "1.10.4"
 
       - name: Initialize Terraform
-        run: terraform -chdir="$TF_DIR" init
+        run: terraform -chdir="$TF_DIR" init -reconfigure
 
-      - name: Ensure ECR repositories exist
+      - name: Import existing ECR repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          services=(
+            web
+            gateway
+            auth-service
+            tenant-service
+            billing-service
+            usage-service
+            project-service
+            audit-service
+            saga-orchestrator
+            db-migrator
+          )
+
+          for service in "${services[@]}"; do
+            repo="cloudtenants-dev/${service}"
+            address="module.ecr.aws_ecr_repository.this[\"${service}\"]"
+
+            if terraform -chdir="$TF_DIR" state show "$address" >/dev/null 2>&1; then
+              continue
+            fi
+
+            if ! aws ecr describe-repositories --repository-names "$repo" >/dev/null 2>&1; then
+              aws ecr create-repository \
+                --repository-name "$repo" \
+                --image-scanning-configuration scanOnPush=true \
+                --encryption-configuration encryptionType=AES256 \
+                >/dev/null
+            fi
+
+            terraform -chdir="$TF_DIR" import "$address" "$repo"
+          done
+
+      - name: Reconcile ECR repositories
         run: terraform -chdir="$TF_DIR" apply -auto-approve -target=module.ecr
 
       - name: Login to ECR
