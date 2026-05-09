@@ -51,8 +51,8 @@ variable "rds_deletion_protection" {
 variable "image_tags" {
   type = map(string)
   default = {
-    web               = "latest"
-    gateway           = "latest"
+    web                 = "latest"
+    gateway             = "latest"
     "auth-service"      = "latest"
     "tenant-service"    = "latest"
     "billing-service"   = "latest"

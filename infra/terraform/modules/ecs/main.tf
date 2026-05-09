@@ -237,11 +237,11 @@ resource "aws_ecs_task_definition" "one_off" {
 resource "aws_ecs_service" "this" {
   for_each = var.services
 
-  name            = each.key
-  cluster         = aws_ecs_cluster.this.id
-  task_definition = aws_ecs_task_definition.service[each.key].arn
-  desired_count   = each.value.desired_count
-  launch_type     = "FARGATE"
+  name                   = each.key
+  cluster                = aws_ecs_cluster.this.id
+  task_definition        = aws_ecs_task_definition.service[each.key].arn
+  desired_count          = each.value.desired_count
+  launch_type            = "FARGATE"
   enable_execute_command = true
 
   deployment_circuit_breaker {

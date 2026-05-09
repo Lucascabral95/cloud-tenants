@@ -96,27 +96,27 @@ module "security" {
 module "ecr" {
   source = "../../modules/ecr"
 
-  project_name   = var.project_name
-  environment    = var.environment
-  repositories   = local.runtime_repositories
-  force_delete   = var.ecr_force_delete
-  tags           = local.common_tags
+  project_name = var.project_name
+  environment  = var.environment
+  repositories = local.runtime_repositories
+  force_delete = var.ecr_force_delete
+  tags         = local.common_tags
 }
 
 module "rds" {
   source = "../../modules/rds-postgres"
 
-  project_name             = var.project_name
-  environment              = var.environment
-  subnet_ids               = module.network.data_subnet_ids
-  security_group_ids       = [module.security.rds_security_group_id]
-  instance_class           = var.rds_instance_class
-  master_username          = "cloudtenants_admin"
-  master_password          = random_password.db_master.result
-  multi_az                 = var.rds_multi_az
-  deletion_protection      = var.rds_deletion_protection
-  skip_final_snapshot      = !var.rds_deletion_protection
-  tags                     = local.common_tags
+  project_name        = var.project_name
+  environment         = var.environment
+  subnet_ids          = module.network.data_subnet_ids
+  security_group_ids  = [module.security.rds_security_group_id]
+  instance_class      = var.rds_instance_class
+  master_username     = "cloudtenants_admin"
+  master_password     = random_password.db_master.result
+  multi_az            = var.rds_multi_az
+  deletion_protection = var.rds_deletion_protection
+  skip_final_snapshot = !var.rds_deletion_protection
+  tags                = local.common_tags
 }
 
 module "cache" {
@@ -144,12 +144,12 @@ module "rabbitmq" {
 module "secrets" {
   source = "../../modules/secrets"
 
-  project_name       = var.project_name
-  environment        = var.environment
-  db_host            = module.rds.address
-  db_port            = module.rds.port
-  db_admin_username  = "cloudtenants_admin"
-  db_admin_password  = random_password.db_master.result
+  project_name           = var.project_name
+  environment            = var.environment
+  db_host                = module.rds.address
+  db_port                = module.rds.port
+  db_admin_username      = "cloudtenants_admin"
+  db_admin_password      = random_password.db_master.result
   service_database_users = local.service_database_users
   service_database_passwords = {
     for service, password in random_password.service_db : service => password.result
@@ -215,13 +215,13 @@ module "ecs" {
       container_port = 8080
       health_path    = "/health"
       environment = {
-        SERVICE_NAME       = "gateway"
+        SERVICE_NAME      = "gateway"
         GATEWAY_HTTP_ADDR = ":8080"
-        AUTH_HTTP_URL      = "http://auth-service.${local.service_discovery_domain}:3002"
-        BILLING_HTTP_URL   = "http://billing-service.${local.service_discovery_domain}:3003"
-        PROJECT_HTTP_URL   = "http://project-service.${local.service_discovery_domain}:8084"
-        USAGE_HTTP_URL     = "http://usage-service.${local.service_discovery_domain}:8083"
-        AUDIT_HTTP_URL     = "http://audit-service.${local.service_discovery_domain}:8085"
+        AUTH_HTTP_URL     = "http://auth-service.${local.service_discovery_domain}:3002"
+        BILLING_HTTP_URL  = "http://billing-service.${local.service_discovery_domain}:3003"
+        PROJECT_HTTP_URL  = "http://project-service.${local.service_discovery_domain}:8084"
+        USAGE_HTTP_URL    = "http://usage-service.${local.service_discovery_domain}:8083"
+        AUDIT_HTTP_URL    = "http://audit-service.${local.service_discovery_domain}:8085"
       }
       secrets = module.secrets.secret_value_from["gateway"]
     }
@@ -330,12 +330,12 @@ module "ecs" {
 
   one_off_tasks = {
     "db-migrator" = {
-      image   = local.images["db-migrator"]
-      cpu     = 512
-      memory  = 1024
-      command = ["/app/migrate.sh"]
+      image       = local.images["db-migrator"]
+      cpu         = 512
+      memory      = 1024
+      command     = ["/app/migrate.sh"]
       environment = {}
-      secrets = module.secrets.secret_value_from["db-migrator"]
+      secrets     = module.secrets.secret_value_from["db-migrator"]
     }
   }
 }
