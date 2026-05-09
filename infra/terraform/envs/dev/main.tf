@@ -106,21 +106,21 @@ module "ecr" {
 module "rds" {
   source = "../../modules/rds-postgres"
 
-  project_name                  = var.project_name
-  environment                   = var.environment
-  subnet_ids                    = module.network.data_subnet_ids
-  security_group_ids            = [module.security.rds_security_group_id]
-  instance_class                = var.rds_instance_class
-  allocated_storage             = var.rds_allocated_storage
-  max_allocated_storage         = var.rds_max_allocated_storage
-  master_username               = "cloudtenants_admin"
-  master_password               = random_password.db_master.result
-  backup_retention_days         = var.rds_backup_retention_days
-  performance_insights_enabled  = var.rds_performance_insights_enabled
-  multi_az                      = var.rds_multi_az
-  deletion_protection           = var.rds_deletion_protection
-  skip_final_snapshot           = !var.rds_deletion_protection
-  tags                          = local.common_tags
+  project_name                 = var.project_name
+  environment                  = var.environment
+  subnet_ids                   = module.network.data_subnet_ids
+  security_group_ids           = [module.security.rds_security_group_id]
+  instance_class               = var.rds_instance_class
+  allocated_storage            = var.rds_allocated_storage
+  max_allocated_storage        = var.rds_max_allocated_storage
+  master_username              = "cloudtenants_admin"
+  master_password              = random_password.db_master.result
+  backup_retention_days        = var.rds_backup_retention_days
+  performance_insights_enabled = var.rds_performance_insights_enabled
+  multi_az                     = var.rds_multi_az
+  deletion_protection          = var.rds_deletion_protection
+  skip_final_snapshot          = !var.rds_deletion_protection
+  tags                         = local.common_tags
 }
 
 module "cache" {
