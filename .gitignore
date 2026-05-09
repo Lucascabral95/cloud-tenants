@@ -20,7 +20,7 @@ desktop.ini
 *.crt
 *.p12
 *.pfx
-secrets/
+/secrets/
 
 # Go
 bin/
