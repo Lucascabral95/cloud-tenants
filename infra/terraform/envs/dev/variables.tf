@@ -35,7 +35,27 @@ variable "certificate_arn" {
 
 variable "rds_instance_class" {
   type    = string
-  default = "db.t4g.small"
+  default = "db.t3.micro"
+}
+
+variable "rds_allocated_storage" {
+  type    = number
+  default = 20
+}
+
+variable "rds_max_allocated_storage" {
+  type    = number
+  default = 100
+}
+
+variable "rds_backup_retention_days" {
+  type    = number
+  default = 1
+}
+
+variable "rds_performance_insights_enabled" {
+  type    = bool
+  default = false
 }
 
 variable "rds_multi_az" {
@@ -72,6 +92,16 @@ variable "desired_count_default" {
 variable "log_retention_days" {
   type    = number
   default = 30
+}
+
+variable "cache_node_type" {
+  type    = string
+  default = "cache.t3.micro"
+}
+
+variable "mq_host_instance_type" {
+  type    = string
+  default = "mq.m5.large"
 }
 
 variable "enable_nat_gateway" {
