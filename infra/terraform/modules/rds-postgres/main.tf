@@ -56,7 +56,7 @@ resource "aws_db_instance" "this" {
   skip_final_snapshot        = var.skip_final_snapshot
   copy_tags_to_snapshot      = true
 
-  performance_insights_enabled = true
+  performance_insights_enabled = var.performance_insights_enabled
 
   tags = merge(var.tags, {
     Name = "${local.name_prefix}-postgres"

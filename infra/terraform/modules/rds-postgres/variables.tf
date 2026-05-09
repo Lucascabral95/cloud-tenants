@@ -58,6 +58,11 @@ variable "backup_retention_days" {
   default = 7
 }
 
+variable "performance_insights_enabled" {
+  type    = bool
+  default = true
+}
+
 variable "deletion_protection" {
   type    = bool
   default = false
