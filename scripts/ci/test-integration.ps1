@@ -47,6 +47,23 @@ function Wait-HttpReady {
   throw "Timed out waiting for HTTP readiness at $Url."
 }
 
+function Wait-RuntimeStackReady {
+  $healthUrls = @(
+    "http://localhost:3002/health",
+    "http://localhost:3003/health",
+    "http://localhost:3004/health",
+    "http://localhost:8082/health",
+    "http://localhost:8083/health",
+    "http://localhost:8084/health",
+    "http://localhost:8085/health",
+    "http://localhost:8080/health"
+  )
+
+  foreach ($url in $healthUrls) {
+    Wait-HttpReady -Url $url
+  }
+}
+
 function Ensure-DockerDaemon {
   $previousErrorActionPreference = $ErrorActionPreference
   $ErrorActionPreference = "SilentlyContinue"
@@ -96,7 +113,7 @@ try {
     }
   }
 
-  Wait-HttpReady -Url "http://localhost:8080/health"
+  Wait-RuntimeStackReady
 
   Write-Host "Running runtime contract test suite..."
   & node --test --test-concurrency=1 "tests/contract/runtime/**/*.test.mjs"
