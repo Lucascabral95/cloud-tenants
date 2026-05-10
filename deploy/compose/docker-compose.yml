@@ -183,8 +183,8 @@ services:
       AUDIT_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/audit_db?sslmode=disable
       RABBITMQ_URL: amqp://cloudtenants:cloudtenants@rabbitmq:5672/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
-    expose:
-      - "8085"
+    ports:
+      - "8085:8085"
     depends_on:
       postgres:
         condition: service_healthy
