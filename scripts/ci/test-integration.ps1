@@ -8,10 +8,12 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $composeFile = Join-Path $repoRoot "deploy/compose/docker-compose.yml"
-$services = @(
+$infraServices = @(
   "postgres",
   "redis",
-  "rabbitmq",
+  "rabbitmq"
+)
+$runtimeServices = @(
   "auth-service",
   "billing-service",
   "saga-orchestrator",
@@ -92,10 +94,10 @@ try {
   Ensure-DockerDaemon
 
   if (-not $SkipStackStart) {
-    Write-Host "Starting integration runtime stack..."
-    & docker compose -f $composeFile up -d $services
+    Write-Host "Starting integration infrastructure services..."
+    & docker compose -f $composeFile up -d $infraServices
     if ($LASTEXITCODE -ne 0) {
-      throw "Could not start Docker Compose services for integration tests."
+      throw "Could not start Docker Compose infrastructure services for integration tests."
     }
   }
 
@@ -110,6 +112,14 @@ try {
     & (Join-Path $repoRoot "scripts/db/migrate.ps1")
     if ($LASTEXITCODE -ne 0) {
       throw "Database migration idempotency verification failed."
+    }
+  }
+
+  if (-not $SkipStackStart) {
+    Write-Host "Starting integration runtime services..."
+    & docker compose -f $composeFile up -d $runtimeServices
+    if ($LASTEXITCODE -ne 0) {
+      throw "Could not start Docker Compose runtime services for integration tests."
     }
   }
 
