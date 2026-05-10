@@ -1,6 +1,6 @@
 import { Provider } from "@nestjs/common";
 import { DATABASE_POOL } from "./database.constants";
-import { DatabasePool, DatabasePoolConstructor } from "./database.types";
+import { DatabasePool, DatabasePoolConfiguration, DatabasePoolConstructor } from "./database.types";
 
 const DEFAULT_POOL_MAX = 10;
 const DEFAULT_IDLE_TIMEOUT_MS = 10_000;
@@ -16,8 +16,23 @@ function parseInteger(value: string | undefined, fallback: number): number {
   return Number.isNaN(parsed) ? fallback : parsed;
 }
 
-function shouldUseInsecureSsl(): boolean {
-  return process.env.SAGA_DATABASE_SSL_REJECT_UNAUTHORIZED !== "true";
+function resolveSslConfig(connectionString: string): DatabasePoolConfiguration["ssl"] {
+  const sslMode = readSslMode(connectionString);
+  if (sslMode === "disable") {
+    return undefined;
+  }
+
+  return {
+    rejectUnauthorized: process.env.SAGA_DATABASE_SSL_REJECT_UNAUTHORIZED === "true"
+  };
+}
+
+function readSslMode(connectionString: string): string | undefined {
+  try {
+    return new URL(connectionString).searchParams.get("sslmode")?.toLowerCase();
+  } catch {
+    return undefined;
+  }
 }
 
 export const databasePoolProvider: Provider = {
@@ -28,16 +43,21 @@ export const databasePoolProvider: Provider = {
       throw new Error("ORCHESTRATOR_DATABASE_URL is required");
     }
 
-    return new Pool({
+    const configuration: DatabasePoolConfiguration = {
       application_name: "cloudtenants-saga-orchestrator",
       connectionString,
-      ssl: shouldUseInsecureSsl() ? { rejectUnauthorized: false } : { rejectUnauthorized: true },
       max: parseInteger(process.env.SAGA_DATABASE_POOL_MAX, DEFAULT_POOL_MAX),
       idleTimeoutMillis: parseInteger(process.env.SAGA_DATABASE_IDLE_TIMEOUT_MS, DEFAULT_IDLE_TIMEOUT_MS),
       connectionTimeoutMillis: parseInteger(
         process.env.SAGA_DATABASE_CONNECTION_TIMEOUT_MS,
         DEFAULT_CONNECTION_TIMEOUT_MS
       )
-    });
+    };
+    const ssl = resolveSslConfig(connectionString);
+    if (ssl) {
+      configuration.ssl = ssl;
+    }
+
+    return new Pool(configuration);
   }
 };

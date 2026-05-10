@@ -28,6 +28,8 @@ function Wait-HttpReady {
   param(
     [Parameter(Mandatory = $true)]
     [string]$Url,
+    [Parameter(Mandatory = $true)]
+    [string]$ServiceName,
     [int]$MaxAttempts = 60,
     [int]$DelaySeconds = 2
   )
@@ -46,23 +48,37 @@ function Wait-HttpReady {
     Start-Sleep -Seconds $DelaySeconds
   }
 
+  Write-ServiceDiagnostics -ServiceName $ServiceName
   throw "Timed out waiting for HTTP readiness at $Url."
 }
 
-function Wait-RuntimeStackReady {
-  $healthUrls = @(
-    "http://localhost:3002/health",
-    "http://localhost:3003/health",
-    "http://localhost:3004/health",
-    "http://localhost:8082/health",
-    "http://localhost:8083/health",
-    "http://localhost:8084/health",
-    "http://localhost:8085/health",
-    "http://localhost:8080/health"
+function Write-ServiceDiagnostics {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$ServiceName
   )
 
-  foreach ($url in $healthUrls) {
-    Wait-HttpReady -Url $url
+  Write-Host "Docker Compose status for ${ServiceName}:"
+  & docker compose -f $composeFile ps $ServiceName
+
+  Write-Host "Recent logs for ${ServiceName}:"
+  & docker compose -f $composeFile logs --tail 120 $ServiceName
+}
+
+function Wait-RuntimeStackReady {
+  $healthChecks = @(
+    @{ Url = "http://localhost:3002/health"; ServiceName = "auth-service" },
+    @{ Url = "http://localhost:3003/health"; ServiceName = "billing-service" },
+    @{ Url = "http://localhost:3004/health"; ServiceName = "saga-orchestrator" },
+    @{ Url = "http://localhost:8082/health"; ServiceName = "tenant-service" },
+    @{ Url = "http://localhost:8083/health"; ServiceName = "usage-service" },
+    @{ Url = "http://localhost:8084/health"; ServiceName = "project-service" },
+    @{ Url = "http://localhost:8085/health"; ServiceName = "audit-service" },
+    @{ Url = "http://localhost:8080/health"; ServiceName = "gateway" }
+  )
+
+  foreach ($healthCheck in $healthChecks) {
+    Wait-HttpReady -Url $healthCheck.Url -ServiceName $healthCheck.ServiceName
   }
 }
 
@@ -117,7 +133,7 @@ try {
 
   if (-not $SkipStackStart) {
     Write-Host "Starting integration runtime services..."
-    & docker compose -f $composeFile up -d $runtimeServices
+    & docker compose -f $composeFile up -d --build $runtimeServices
     if ($LASTEXITCODE -ne 0) {
       throw "Could not start Docker Compose runtime services for integration tests."
     }
