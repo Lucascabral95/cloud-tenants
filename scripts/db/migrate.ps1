@@ -23,7 +23,7 @@ $services = @(
 )
 
 if ($Service -ne "all") {
-  $services = $services | Where-Object { $_.Name -eq $Service }
+  $services = @($services | Where-Object { $_.Name -eq $Service })
 }
 
 function Format-ProcessArgument {
@@ -167,6 +167,47 @@ function Invoke-PsqlFile {
   }
 }
 
+function Wait-PostgresReady {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string] $Database,
+    [int] $MaxAttempts = 60,
+    [int] $DelaySeconds = 2
+  )
+
+  for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+    $result = Invoke-DockerCompose -Arguments @(
+      "compose",
+      "-f",
+      $composeFile,
+      "exec",
+      "-T",
+      "-e",
+      "PGPASSWORD=$postgresPassword",
+      "postgres",
+      "psql",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-U",
+      $postgresUser,
+      "-d",
+      $Database,
+      "-tAc",
+      "SELECT 1;"
+    )
+
+    if ($result.ExitCode -eq 0) {
+      Write-Host "Postgres database '$Database' is ready for migrations."
+      return
+    }
+
+    Assert-DatabaseRuntimeReady -Output $result.Output
+    Start-Sleep -Seconds $DelaySeconds
+  }
+
+  throw "Timed out waiting for Postgres to become ready before running migrations."
+}
+
 function Assert-DatabaseRuntimeReady {
   param(
     [AllowNull()]
@@ -184,6 +225,10 @@ function Assert-DatabaseRuntimeReady {
   if ($Output -match 'docker client must be run with elevated privileges to connect' -or $Output -match 'open //\./pipe/docker_engine') {
     throw "Docker is not reachable from this shell. Start Docker Desktop and run the command from a shell with permission to access the Docker daemon."
   }
+}
+
+if (@($services).Count -gt 0) {
+  Wait-PostgresReady -Database $services[0].Database
 }
 
 function Ensure-MigrationsTable {

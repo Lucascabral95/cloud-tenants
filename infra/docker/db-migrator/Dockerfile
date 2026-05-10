@@ -10,7 +10,6 @@ COPY apps/usage-service/migrations /app/migrations/usage-service
 COPY apps/project-service/migrations /app/migrations/project-service
 COPY apps/audit-service/migrations /app/migrations/audit-service
 COPY apps/saga-orchestrator/migrations /app/migrations/saga-orchestrator
-COPY apps/notification-service/migrations /app/migrations/notification-service
 
 RUN chmod +x /app/migrate.sh
 

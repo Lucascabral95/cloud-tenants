@@ -30,7 +30,7 @@ variable "engine_version" {
 
 variable "host_instance_type" {
   type    = string
-  default = "mq.t3.micro"
+  default = "mq.m5.large"
 }
 
 variable "deployment_mode" {

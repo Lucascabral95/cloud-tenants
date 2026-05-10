@@ -93,7 +93,7 @@ resource "aws_security_group" "rds" {
 
 resource "aws_security_group" "cache" {
   name        = "${local.name_prefix}-cache"
-  description = "Redis access from ECS tasks"
+  description = "ElastiCache access from ECS tasks"
   vpc_id      = var.vpc_id
 
   ingress {
@@ -111,13 +111,21 @@ resource "aws_security_group" "cache" {
 
 resource "aws_security_group" "mq" {
   name        = "${local.name_prefix}-mq"
-  description = "RabbitMQ access from ECS tasks"
+  description = "Amazon MQ access from ECS tasks"
   vpc_id      = var.vpc_id
 
   ingress {
-    description     = "AMQPS from ECS"
+    description     = "RabbitMQ TLS from ECS"
     from_port       = 5671
     to_port         = 5671
+    protocol        = "tcp"
+    security_groups = [aws_security_group.ecs.id]
+  }
+
+  ingress {
+    description     = "RabbitMQ from ECS"
+    from_port       = 5672
+    to_port         = 5672
     protocol        = "tcp"
     security_groups = [aws_security_group.ecs.id]
   }

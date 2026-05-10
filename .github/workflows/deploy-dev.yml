@@ -23,93 +23,40 @@ jobs:
     environment: dev
     env:
       TF_DIR: infra/terraform/envs/dev
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          aws-region: ${{ env.AWS_REGION }}
 
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.10.4"
 
-      - name: Initialize Terraform
-        run: terraform -chdir="$TF_DIR" init
+      - name: Prepare Terraform files
+        run: make aws-setup-files
 
-      - name: Ensure ECR repositories exist
-        run: terraform -chdir="$TF_DIR" apply -auto-approve -target=module.ecr
+      - name: Check Terraform formatting
+        run: terraform -chdir=infra/terraform fmt -check -recursive
 
-      - name: Login to ECR
-        uses: aws-actions/amazon-ecr-login@v2
+      - name: Plan AWS dev environment
+        run: make aws-plan
 
-      - name: Build and push images
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG="${{ inputs.image_tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="${GITHUB_SHA}"
-          fi
+      - name: Build and push runtime images
+        env:
+          AWS_IMAGE_TAG: ${{ inputs.image_tag }}
+        run: make aws-push-images
 
-          REPOS_JSON="$(terraform -chdir="$TF_DIR" output -json ecr_repository_urls)"
+      - name: Apply AWS dev environment
+        run: make aws-deploy-apply
 
-          build_push() {
-            local service="$1"
-            local dockerfile="$2"
-            local context="$3"
-            local repo
-            repo="$(echo "$REPOS_JSON" | jq -r --arg service "$service" '.[$service]')"
-            docker build -f "$dockerfile" -t "$repo:$TAG" "$context"
-            docker push "$repo:$TAG"
-          }
-
-          build_push "web" "apps/web/Dockerfile" "apps/web"
-          build_push "gateway" "apps/gateway/Dockerfile" "apps/gateway"
-          build_push "auth-service" "apps/auth-service/Dockerfile" "apps/auth-service"
-          build_push "tenant-service" "apps/tenant-service/Dockerfile" "apps/tenant-service"
-          build_push "billing-service" "apps/billing-service/Dockerfile" "apps/billing-service"
-          build_push "usage-service" "apps/usage-service/Dockerfile" "apps/usage-service"
-          build_push "project-service" "apps/project-service/Dockerfile" "apps/project-service"
-          build_push "audit-service" "apps/audit-service/Dockerfile" "apps/audit-service"
-          build_push "saga-orchestrator" "apps/saga-orchestrator/Dockerfile" "apps/saga-orchestrator"
-          build_push "db-migrator" "infra/docker/db-migrator/Dockerfile" "."
-
-          cat > "$TF_DIR/image-tags.auto.tfvars.json" <<JSON
-          {
-            "image_tags": {
-              "web": "$TAG",
-              "gateway": "$TAG",
-              "auth-service": "$TAG",
-              "tenant-service": "$TAG",
-              "billing-service": "$TAG",
-              "usage-service": "$TAG",
-              "project-service": "$TAG",
-              "audit-service": "$TAG",
-              "saga-orchestrator": "$TAG",
-              "db-migrator": "$TAG"
-            }
-          }
-          JSON
-
-      - name: Apply Terraform
-        run: terraform -chdir="$TF_DIR" apply -auto-approve
-
-      - name: Run database migrations
+      - name: Run ECS database migrations
         shell: pwsh
-        run: ./scripts/deploy/run-ecs-migrator.ps1 -TerraformDir $env:TF_DIR
+        run: ./scripts/deploy/run-ecs-migrator.ps1 -TerraformDir $env:TF_DIR -Region $env:AWS_REGION
 
-      - name: Force ECS deployment after migrations
-        shell: bash
-        run: |
-          set -euo pipefail
-          CLUSTER="$(terraform -chdir="$TF_DIR" output -raw ecs_cluster_name)"
-          for service in web gateway auth-service tenant-service billing-service usage-service project-service audit-service saga-orchestrator; do
-            aws ecs update-service --cluster "$CLUSTER" --service "$service" --force-new-deployment >/dev/null
-            aws ecs wait services-stable --cluster "$CLUSTER" --services "$service"
-          done
-
-      - name: Smoke test
+      - name: Smoke test deployed endpoints
         shell: pwsh
         run: ./scripts/deploy/smoke-aws.ps1 -TerraformDir $env:TF_DIR

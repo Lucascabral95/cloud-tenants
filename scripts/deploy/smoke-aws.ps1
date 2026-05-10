@@ -5,19 +5,13 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-$tfDir = Join-Path $repoRoot $TerraformDir
+. (Join-Path $PSScriptRoot "aws-deploy-common.ps1")
 
-if (-not (Get-Command terraform -ErrorAction SilentlyContinue)) {
-  throw "terraform is required but was not found on PATH."
-}
+$tfDir = Resolve-TerraformDir -ScriptRoot $PSScriptRoot -TerraformDir $TerraformDir
 
-$outputsJson = & terraform -chdir=$tfDir output -json
-if ($LASTEXITCODE -ne 0) {
-  throw "Could not read Terraform outputs from $tfDir."
-}
+Require-Command "terraform"
 
-$outputs = $outputsJson | ConvertFrom-Json
+$outputs = Get-TerraformOutputs -TerraformDir $tfDir
 $webUrl = $outputs.web_url.value
 $gatewayUrl = $outputs.gateway_url.value
 

@@ -12,8 +12,8 @@ INFRA_SERVICES := postgres redis rabbitmq prometheus grafana loki tempo
 	go-test go-race go-build contracts-test integration-test e2e-test smoke-test test-integration test-e2e test-smoke gateway-run tenant-run usage-run project-run audit-run \
 	node-test node-lint node-build web-dev auth-dev billing-dev saga-dev \
 	proto-lint proto-generate proto-generate-ts db-migrate db-migrate-auth db-migrate-tenant db-migrate-billing db-migrate-usage db-migrate-project db-migrate-audit db-migrate-saga db-migrate-notification \
-	tf-fmt tf-bootstrap-init tf-bootstrap-plan tf-bootstrap-apply tf-init tf-validate deploy-plan deploy-apply deploy-migrate deploy-smoke docker-build-db-migrator \
-	aws-first-time-setup aws-deploy aws-setup-files aws-bootstrap-init aws-bootstrap-plan aws-bootstrap-apply aws-import-github-oidc aws-print-github-role aws-infra-init aws-infra-validate aws-deploy-plan aws-deploy-apply aws-run-migrations aws-smoke-test aws-print-urls
+	tf-fmt tf-bootstrap-init tf-bootstrap-plan tf-bootstrap-apply tf-init tf-validate deploy-plan deploy-apply deploy-destroy deploy-push-images deploy-migrate deploy-smoke docker-build-db-migrator \
+	aws-first-time-setup aws-plan aws-apply aws-apply-ecr aws-create-from-zero aws-deploy aws-destroy aws-detach-ecr-state aws-force-unlock aws-sync-dev-foundation aws-setup-files aws-bootstrap-init aws-bootstrap-plan aws-bootstrap-apply aws-import-github-oidc aws-print-github-role aws-infra-init aws-infra-validate aws-deploy-plan aws-deploy-apply aws-push-images aws-run-migrations aws-redeploy-services aws-smoke-test aws-print-urls
 
 help:
 	@echo "CloudTenants commands:"
@@ -85,16 +85,22 @@ help:
 	@echo ""
 	@echo "Deployment:"
 	@echo "  make aws-first-time-setup Prepare Terraform files, initialize bootstrap and create AWS deploy role"
-	@echo "  make aws-deploy        Deploy infrastructure, run migrations, smoke test and print URLs"
+	@echo "  make aws-plan          Run terraform plan for AWS dev"
+	@echo "  make aws-apply         Run terraform apply for AWS dev"
+	@echo "  make aws-deploy        Build/push images, apply Terraform, run migrations, smoke test and print URLs"
+	@echo "  make aws-create-from-zero Destroy AWS dev and recreate the full stack from scratch"
+	@echo "  make aws-destroy       Destroy AWS dev, keeping ECR repositories and images"
+	@echo "  make aws-force-unlock LOCK_ID=<id> Remove a stale Terraform lock for AWS dev"
+	@echo "  make aws-sync-dev-foundation Restore/import existing dev secrets and security groups before apply"
 	@echo "  make aws-setup-files   Create local Terraform tfvars files from project defaults"
 	@echo "  make aws-bootstrap-init Initialize AWS Terraform bootstrap"
 	@echo "  make aws-bootstrap-plan Preview AWS remote-state and GitHub OIDC bootstrap"
 	@echo "  make aws-bootstrap-apply Create AWS remote-state and GitHub OIDC deploy role"
 	@echo "  make aws-import-github-oidc Import an existing GitHub OIDC provider into Terraform state"
 	@echo "  make aws-print-github-role Print GitHub Actions AWS deploy role ARN"
-	@echo "  make aws-deploy-plan   Preview AWS infrastructure changes"
-	@echo "  make aws-deploy-apply  Apply AWS infrastructure changes"
+	@echo "  make aws-push-images   Build and push local images to AWS ECR"
 	@echo "  make aws-run-migrations Run database migrations in AWS ECS"
+	@echo "  make aws-redeploy-services Force a new ECS deployment for AWS dev services"
 	@echo "  make aws-smoke-test    Check deployed AWS web and gateway health"
 	@echo "  make aws-print-urls    Print deployed web and gateway URLs"
 	@echo "  make tf-fmt            Format Terraform files"
@@ -105,6 +111,8 @@ help:
 	@echo "  make tf-validate       Validate Terraform dev environment"
 	@echo "  make deploy-plan       Create Terraform deployment plan"
 	@echo "  make deploy-apply      Apply Terraform deployment plan"
+	@echo "  make deploy-destroy    Destroy Terraform deployment resources"
+	@echo "  make deploy-push-images Build and push local images to AWS ECR"
 	@echo "  make deploy-migrate    Run AWS ECS database migrator task"
 	@echo "  make deploy-smoke      Run smoke checks against AWS Terraform outputs"
 	@echo "  make docker-build-db-migrator Build the database migrator image"
@@ -316,7 +324,13 @@ deploy-plan: tf-init tf-validate
 	terraform -chdir=$(TF_DIR) plan
 
 deploy-apply: tf-init tf-validate
-	terraform -chdir=$(TF_DIR) apply
+	terraform -chdir=$(TF_DIR) apply $(TF_APPLY_ARGS)
+
+deploy-destroy: tf-init
+	terraform -chdir=$(TF_DIR) destroy $(TF_DESTROY_ARGS)
+
+deploy-push-images:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/push-aws-images.ps1 -TerraformDir $(TF_DIR)
 
 deploy-migrate:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/run-ecs-migrator.ps1 -TerraformDir $(TF_DIR)
@@ -345,15 +359,51 @@ aws-infra-init: tf-init
 
 aws-infra-validate: tf-validate
 
-aws-deploy-plan: deploy-plan
+aws-plan: aws-setup-files deploy-plan
 
-aws-deploy-apply: deploy-apply
+aws-sync-dev-foundation: aws-setup-files
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/sync-aws-foundation-state.ps1 -TerraformDir $(TF_DIR)
+
+aws-apply: aws-setup-files
+	$(MAKE) tf-init
+	$(MAKE) tf-validate
+	$(MAKE) aws-sync-dev-foundation
+	terraform -chdir=$(TF_DIR) apply $(TF_APPLY_ARGS)
+
+aws-apply-ecr: aws-setup-files
+	$(MAKE) tf-init
+	$(MAKE) tf-validate
+	$(MAKE) aws-sync-dev-foundation
+	terraform -chdir=$(TF_DIR) apply -target=module.ecr -auto-approve
+
+aws-deploy-plan: aws-plan
+
+aws-deploy-apply: aws-setup-files
+	$(MAKE) aws-apply TF_APPLY_ARGS=-auto-approve
+
+aws-push-images: deploy-push-images
 
 aws-run-migrations: deploy-migrate
 
+aws-redeploy-services: aws-setup-files
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/redeploy-ecs-services.ps1 -TerraformDir $(TF_DIR)
+
 aws-smoke-test: deploy-smoke
 
-aws-deploy: aws-deploy-apply aws-run-migrations aws-smoke-test aws-print-urls
+aws-deploy:
+	$(MAKE) aws-apply-ecr
+	$(MAKE) aws-push-images
+	$(MAKE) aws-deploy-apply
+	$(MAKE) aws-run-migrations
+	$(MAKE) aws-redeploy-services
+	$(MAKE) aws-smoke-test
+	$(MAKE) aws-print-urls
+
+aws-detach-ecr-state: aws-setup-files
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/detach-ecr-state.ps1 -TerraformDir $(TF_DIR)
+
+aws-force-unlock: aws-setup-files
+	terraform -chdir=$(TF_DIR) force-unlock -force $(LOCK_ID)
 
 aws-print-urls:
 	terraform -chdir=$(TF_DIR) output web_url
@@ -369,3 +419,19 @@ clean-deps:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/clean.ps1 -IncludeDependencies
 
 test: go-test node-test contracts-test
+
+# Destruir y construir toda la infraestructura desde cero
+aws-destroy: aws-setup-files
+	$(MAKE) tf-init
+	$(MAKE) aws-sync-dev-foundation
+	$(MAKE) aws-detach-ecr-state
+	$(MAKE) deploy-destroy TF_DESTROY_ARGS=-auto-approve
+
+# Crear solo la infraestructura (sin destruir primero)
+aws-create-infra:
+	$(MAKE) aws-deploy
+
+# (Destruir y crear desde cero)
+aws-create-from-zero:
+	$(MAKE) aws-destroy
+	$(MAKE) aws-deploy

@@ -8,10 +8,12 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $composeFile = Join-Path $repoRoot "deploy/compose/docker-compose.yml"
-$services = @(
+$infraServices = @(
   "postgres",
   "redis",
-  "rabbitmq",
+  "rabbitmq"
+)
+$runtimeServices = @(
   "auth-service",
   "billing-service",
   "saga-orchestrator",
@@ -26,6 +28,8 @@ function Wait-HttpReady {
   param(
     [Parameter(Mandatory = $true)]
     [string]$Url,
+    [Parameter(Mandatory = $true)]
+    [string]$ServiceName,
     [int]$MaxAttempts = 60,
     [int]$DelaySeconds = 2
   )
@@ -44,7 +48,38 @@ function Wait-HttpReady {
     Start-Sleep -Seconds $DelaySeconds
   }
 
+  Write-ServiceDiagnostics -ServiceName $ServiceName
   throw "Timed out waiting for HTTP readiness at $Url."
+}
+
+function Write-ServiceDiagnostics {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$ServiceName
+  )
+
+  Write-Host "Docker Compose status for ${ServiceName}:"
+  & docker compose -f $composeFile ps $ServiceName
+
+  Write-Host "Recent logs for ${ServiceName}:"
+  & docker compose -f $composeFile logs --tail 120 $ServiceName
+}
+
+function Wait-RuntimeStackReady {
+  $healthChecks = @(
+    @{ Url = "http://localhost:3002/health"; ServiceName = "auth-service" },
+    @{ Url = "http://localhost:3003/health"; ServiceName = "billing-service" },
+    @{ Url = "http://localhost:3004/health"; ServiceName = "saga-orchestrator" },
+    @{ Url = "http://localhost:8082/health"; ServiceName = "tenant-service" },
+    @{ Url = "http://localhost:8083/health"; ServiceName = "usage-service" },
+    @{ Url = "http://localhost:8084/health"; ServiceName = "project-service" },
+    @{ Url = "http://localhost:8085/health"; ServiceName = "audit-service" },
+    @{ Url = "http://localhost:8080/health"; ServiceName = "gateway" }
+  )
+
+  foreach ($healthCheck in $healthChecks) {
+    Wait-HttpReady -Url $healthCheck.Url -ServiceName $healthCheck.ServiceName
+  }
 }
 
 function Ensure-DockerDaemon {
@@ -75,10 +110,10 @@ try {
   Ensure-DockerDaemon
 
   if (-not $SkipStackStart) {
-    Write-Host "Starting integration runtime stack..."
-    & docker compose -f $composeFile up -d $services
+    Write-Host "Starting integration infrastructure services..."
+    & docker compose -f $composeFile up -d $infraServices
     if ($LASTEXITCODE -ne 0) {
-      throw "Could not start Docker Compose services for integration tests."
+      throw "Could not start Docker Compose infrastructure services for integration tests."
     }
   }
 
@@ -96,7 +131,15 @@ try {
     }
   }
 
-  Wait-HttpReady -Url "http://localhost:8080/health"
+  if (-not $SkipStackStart) {
+    Write-Host "Starting integration runtime services..."
+    & docker compose -f $composeFile up -d --build $runtimeServices
+    if ($LASTEXITCODE -ne 0) {
+      throw "Could not start Docker Compose runtime services for integration tests."
+    }
+  }
+
+  Wait-RuntimeStackReady
 
   Write-Host "Running runtime contract test suite..."
   & node --test --test-concurrency=1 "tests/contract/runtime/**/*.test.mjs"

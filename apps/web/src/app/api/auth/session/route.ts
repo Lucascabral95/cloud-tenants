@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const refreshToken = getRefreshToken(request);
   if (!refreshToken) {
     const response = NextResponse.json(null);
-    clearSessionCookie(response);
+    clearSessionCookie(response, request);
     return response;
   }
 
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     if (!refreshResponse.ok) {
       const response = NextResponse.json(null);
       if (refreshResponse.status === 401) {
-        clearSessionCookie(response);
+        clearSessionCookie(response, request);
       }
       return response;
     }
@@ -40,8 +40,8 @@ export async function GET(request: NextRequest) {
     }
 
     const response = NextResponse.json({ ...refreshedSession, source: "api" });
-    setSessionCookie(response, refreshed.access_token);
-    setRefreshCookie(response, refreshed.refresh_token);
+    setSessionCookie(response, refreshed.access_token, request);
+    setRefreshCookie(response, refreshed.refresh_token, request);
     return response;
   } catch {
     return NextResponse.json(null);

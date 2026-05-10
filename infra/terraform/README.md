@@ -3,12 +3,12 @@
 Terraform owns the AWS infrastructure required to run CloudTenants as a staging-grade environment:
 
 - ECS Fargate for the web app, gateway and backend services.
-- ECR repositories for deployable container images.
+- ECR repositories are created on demand by the image push step before Terraform applies runtime resources.
 - One private RDS PostgreSQL instance with one database per service.
+- One private ElastiCache Redis OSS replication group.
+- One private Amazon MQ for RabbitMQ broker.
 - Secrets Manager for database URLs, internal tokens and runtime secrets.
-- Amazon MQ for RabbitMQ-compatible messaging.
-- ElastiCache for the usage service cache.
-- ALB, CloudWatch logs and service discovery for runtime operations.
+- ALB, CloudWatch logs and Cloud Map service discovery for runtime operations.
 
 Application database migrations are intentionally not executed by Terraform. They run through a dedicated ECS task so Terraform state stays focused on cloud resources.
 
@@ -21,12 +21,8 @@ Application database migrations are intentionally not executed by Terraform. The
 ## Typical Flow
 
 ```powershell
-make tf-init
-make tf-validate
-make deploy-plan
-make deploy-apply
-make deploy-migrate
-make deploy-smoke
+make aws-plan
+make aws-deploy
 ```
 
-The deployment expects container images to exist in the ECR repositories referenced by Terraform.
+To tear the dev environment down, use `make aws-destroy`.
