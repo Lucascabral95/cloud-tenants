@@ -201,32 +201,34 @@ resource "aws_ecs_task_definition" "one_off" {
   task_role_arn            = aws_iam_role.task.arn
 
   container_definitions = jsonencode([
-    {
-      name      = each.key
-      image     = each.value.image
-      essential = true
-      command   = each.value.command
-      environment = [
-        for name, value in each.value.environment : {
-          name  = name
-          value = value
+    merge(
+      {
+        name      = each.key
+        image     = each.value.image
+        essential = true
+        environment = [
+          for name, value in each.value.environment : {
+            name  = name
+            value = value
+          }
+        ]
+        secrets = [
+          for name, value_from in each.value.secrets : {
+            name      = name
+            valueFrom = value_from
+          }
+        ]
+        logConfiguration = {
+          logDriver = "awslogs"
+          options = {
+            "awslogs-group"         = aws_cloudwatch_log_group.task[each.key].name
+            "awslogs-region"        = var.aws_region
+            "awslogs-stream-prefix" = each.key
+          }
         }
-      ]
-      secrets = [
-        for name, value_from in each.value.secrets : {
-          name      = name
-          valueFrom = value_from
-        }
-      ]
-      logConfiguration = {
-        logDriver = "awslogs"
-        options = {
-          "awslogs-group"         = aws_cloudwatch_log_group.task[each.key].name
-          "awslogs-region"        = var.aws_region
-          "awslogs-stream-prefix" = each.key
-        }
-      }
-    }
+      },
+      length(each.value.command) > 0 ? { command = each.value.command } : {}
+    )
   ])
 
   tags = merge(var.tags, {
@@ -243,6 +245,7 @@ resource "aws_ecs_service" "this" {
   desired_count          = each.value.desired_count
   launch_type            = "FARGATE"
   enable_execute_command = true
+  wait_for_steady_state  = false
 
   deployment_circuit_breaker {
     enable   = true

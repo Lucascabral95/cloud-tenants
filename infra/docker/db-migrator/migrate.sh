@@ -2,7 +2,8 @@
 set -eu
 
 required_env() {
-  name="$1"
+  local name="$1"
+  local value
   value="$(printenv "$name" || true)"
   if [ -z "$value" ]; then
     echo "Missing required environment variable: $name" >&2
@@ -21,16 +22,33 @@ required_env "USAGE_DB_PASSWORD"
 required_env "PROJECT_DB_PASSWORD"
 required_env "AUDIT_DB_PASSWORD"
 required_env "SAGA_DB_PASSWORD"
-required_env "NOTIFICATION_DB_PASSWORD"
 
 psql_base() {
-  database="$1"
+  local database="$1"
   shift
   psql -v ON_ERROR_STOP=1 -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$database" "$@"
 }
 
+assert_target_database() {
+  local service="$1"
+  local database="$2"
+  local actual_database
+
+  if [ -z "$database" ] || [ "$database" = "postgres" ]; then
+    echo "Refusing to migrate $service into database '$database'." >&2
+    exit 1
+  fi
+
+  actual_database="$(psql_base "$database" -tAc "SELECT current_database();" | tr -d '[:space:]')"
+  if [ "$actual_database" != "$database" ]; then
+    echo "Refusing to migrate $service: expected database '$database' but psql connected to '$actual_database'." >&2
+    exit 1
+  fi
+}
+
 create_database_if_missing() {
-  database="$1"
+  local database="$1"
+  local exists
   exists="$(psql_base postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$database';" | tr -d '[:space:]')"
   if [ "$exists" != "1" ]; then
     echo "Creating database $database"
@@ -39,7 +57,7 @@ create_database_if_missing() {
 }
 
 ensure_migrations_table() {
-  database="$1"
+  local database="$1"
   psql_base "$database" -c "
 CREATE TABLE IF NOT EXISTS schema_migrations (
   version TEXT PRIMARY KEY,
@@ -49,9 +67,10 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 }
 
 ensure_application_role() {
-  database="$1"
-  username="$2"
-  password="$3"
+  local database="$1"
+  local username="$2"
+  local password="$3"
+  local exists
 
   exists="$(psql_base postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$username';" | tr -d '[:space:]')"
   if [ "$exists" != "1" ]; then
@@ -65,8 +84,8 @@ ensure_application_role() {
 }
 
 grant_application_role() {
-  database="$1"
-  username="$2"
+  local database="$1"
+  local username="$2"
 
   psql_base "$database" -c "GRANT USAGE ON SCHEMA public TO $username;"
   psql_base "$database" -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO $username;"
@@ -76,11 +95,11 @@ grant_application_role() {
 }
 
 migrate_service() {
-  service="$1"
-  database="$2"
-  path="$3"
-  username="$4"
-  password="$5"
+  local service="$1"
+  local database="$2"
+  local path="$3"
+  local username="$4"
+  local password="$5"
 
   if [ ! -d "$path" ]; then
     echo "Skipping $service: migrations path not found"
@@ -88,11 +107,16 @@ migrate_service() {
   fi
 
   create_database_if_missing "$database"
+  assert_target_database "$service" "$database"
   ensure_application_role "$database" "$username" "$password"
   ensure_migrations_table "$database"
 
   echo "Migrating $service -> $database"
   find "$path" -maxdepth 1 -type f -name "*.sql" | sort | while read -r migration; do
+    local version
+    local checksum
+    local current_checksum
+
     version="$(basename "$migration")"
     checksum="$(sha256sum "$migration" | awk '{print $1}')"
     current_checksum="$(psql_base "$database" -tAc "SELECT checksum FROM schema_migrations WHERE version = '$version';" | tr -d '[:space:]')"
@@ -121,6 +145,5 @@ migrate_service "usage" "usage_db" "/app/migrations/usage-service" "usage_app" "
 migrate_service "project" "project_db" "/app/migrations/project-service" "project_app" "$PROJECT_DB_PASSWORD"
 migrate_service "audit" "audit_db" "/app/migrations/audit-service" "audit_app" "$AUDIT_DB_PASSWORD"
 migrate_service "saga" "orchestrator_db" "/app/migrations/saga-orchestrator" "saga_app" "$SAGA_DB_PASSWORD"
-migrate_service "notification" "notification_db" "/app/migrations/notification-service" "notification_app" "$NOTIFICATION_DB_PASSWORD"
 
 echo "Database migrations completed."

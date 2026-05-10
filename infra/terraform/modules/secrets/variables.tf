@@ -32,11 +32,6 @@ variable "service_database_passwords" {
   sensitive = true
 }
 
-variable "rabbitmq_url" {
-  type      = string
-  sensitive = true
-}
-
 variable "internal_api_token" {
   type      = string
   sensitive = true

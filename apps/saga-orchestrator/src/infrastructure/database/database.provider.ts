@@ -16,6 +16,10 @@ function parseInteger(value: string | undefined, fallback: number): number {
   return Number.isNaN(parsed) ? fallback : parsed;
 }
 
+function shouldUseInsecureSsl(): boolean {
+  return process.env.SAGA_DATABASE_SSL_REJECT_UNAUTHORIZED !== "true";
+}
+
 export const databasePoolProvider: Provider = {
   provide: DATABASE_POOL,
   useFactory: (): DatabasePool => {
@@ -27,6 +31,7 @@ export const databasePoolProvider: Provider = {
     return new Pool({
       application_name: "cloudtenants-saga-orchestrator",
       connectionString,
+      ssl: shouldUseInsecureSsl() ? { rejectUnauthorized: false } : { rejectUnauthorized: true },
       max: parseInteger(process.env.SAGA_DATABASE_POOL_MAX, DEFAULT_POOL_MAX),
       idleTimeoutMillis: parseInteger(process.env.SAGA_DATABASE_IDLE_TIMEOUT_MS, DEFAULT_IDLE_TIMEOUT_MS),
       connectionTimeoutMillis: parseInteger(

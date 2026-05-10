@@ -68,6 +68,31 @@ variable "rds_deletion_protection" {
   default = false
 }
 
+variable "cache_node_type" {
+  type    = string
+  default = "cache.t4g.micro"
+}
+
+variable "cache_engine_version" {
+  type    = string
+  default = "7.1"
+}
+
+variable "mq_engine_version" {
+  type    = string
+  default = "3.13"
+}
+
+variable "mq_host_instance_type" {
+  type    = string
+  default = "mq.m5.large"
+}
+
+variable "mq_deployment_mode" {
+  type    = string
+  default = "SINGLE_INSTANCE"
+}
+
 variable "image_tags" {
   type = map(string)
   default = {
@@ -94,16 +119,6 @@ variable "log_retention_days" {
   default = 30
 }
 
-variable "cache_node_type" {
-  type    = string
-  default = "cache.t3.micro"
-}
-
-variable "mq_host_instance_type" {
-  type    = string
-  default = "mq.m5.large"
-}
-
 variable "enable_nat_gateway" {
   type    = bool
   default = true
@@ -116,5 +131,5 @@ variable "single_nat_gateway" {
 
 variable "ecr_force_delete" {
   type    = bool
-  default = false
+  default = true
 }

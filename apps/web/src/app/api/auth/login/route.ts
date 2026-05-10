@@ -34,8 +34,8 @@ export async function POST(request: Request) {
         roles: loginResponse.roles
       };
       const response = NextResponse.json(session);
-      setSessionCookie(response, loginResponse.access_token);
-      setRefreshCookie(response, loginResponse.refresh_token);
+      setSessionCookie(response, loginResponse.access_token, request);
+      setRefreshCookie(response, loginResponse.refresh_token, request);
       return response;
     }
 

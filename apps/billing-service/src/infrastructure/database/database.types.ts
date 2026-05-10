@@ -35,6 +35,9 @@ export interface DatabasePoolConfiguration {
   max: number;
   idleTimeoutMillis: number;
   connectionTimeoutMillis: number;
+  ssl?: {
+    rejectUnauthorized: boolean;
+  };
 }
 
 export interface DatabasePoolConstructor {

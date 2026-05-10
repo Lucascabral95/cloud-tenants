@@ -76,17 +76,6 @@ if should_import "$gateway_tg_arn"; then
   import_if_needed "module.alb.aws_lb_target_group.gateway" "$gateway_tg_arn"
 fi
 
-# Cache
-cache_subnet_group="${PREFIX}-cache"
-if should_import "$(aws_query_text elasticache describe-cache-subnet-groups --cache-subnet-group-name "$cache_subnet_group" --query 'CacheSubnetGroups[0].CacheSubnetGroupName')"; then
-  import_if_needed "module.cache.aws_elasticache_subnet_group.this" "$cache_subnet_group"
-fi
-
-cache_replication_group="${PREFIX}-cache"
-if should_import "$(aws_query_text elasticache describe-replication-groups --replication-group-id "$cache_replication_group" --query 'ReplicationGroups[0].ReplicationGroupId')"; then
-  import_if_needed "module.cache.aws_elasticache_replication_group.this" "$cache_replication_group"
-fi
-
 # ECS/IAM foundation
 ecs_cluster_name="${PREFIX}-cluster"
 if should_import "$(aws_query_text ecs describe-clusters --clusters "$ecs_cluster_name" --query 'clusters[0].clusterName')"; then
