@@ -119,6 +119,16 @@ variable "log_retention_days" {
   default = 30
 }
 
+variable "cache_node_type" {
+  type    = string
+  default = "cache.t3.micro"
+}
+
+variable "mq_host_instance_type" {
+  type    = string
+  default = "mq.m5.large"
+}
+
 variable "enable_nat_gateway" {
   type    = bool
   default = true
