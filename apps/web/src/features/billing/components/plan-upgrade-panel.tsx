@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,10 +16,15 @@ import { useBillingSummary } from "../hooks/use-billing-summary";
 import { useUpgradePlan } from "../hooks/use-upgrade-plan";
 
 export function PlanUpgradePanel() {
+  const [checkoutStatus, setCheckoutStatus] = useState<string | null>(null);
   const summaryQuery = useBillingSummary();
   const plansQuery = useBillingPlans();
   const invoicesQuery = useBillingInvoices();
   const upgrade = useUpgradePlan();
+
+  useEffect(() => {
+    setCheckoutStatus(new URLSearchParams(window.location.search).get("checkout"));
+  }, []);
 
   if ((summaryQuery.isLoading || plansQuery.isLoading || invoicesQuery.isLoading) && !summaryQuery.data) {
     return (
@@ -40,19 +46,32 @@ export function PlanUpgradePanel() {
     return <Alert tone="error">{getErrorMessage(invoicesQuery.error)}</Alert>;
   }
 
-  const summary = summaryQuery.data;
-  const plans = plansQuery.data?.items ?? [];
+  const rawSummary = summaryQuery.data;
+  const currentPlan = rawSummary?.currentPlan ? normalizePlanForDisplay(rawSummary.currentPlan) : null;
+  const summary = rawSummary
+    ? {
+        ...rawSummary,
+        currentPlan
+      }
+    : null;
+  const plans = (plansQuery.data?.items ?? []).map(normalizePlanForDisplay);
   const invoices = invoicesQuery.data?.items ?? summary?.latestInvoices ?? [];
-  const currentPlanCode = summary?.currentPlan?.code ?? summary?.subscription?.planCode ?? null;
+  const currentPlanCode = currentPlan?.code ?? summary?.subscription?.planCode ?? null;
+  const canManageBilling = Boolean(summary?.subscription?.stripeCustomerId);
 
   return (
     <div className="flex flex-col gap-4">
       {upgrade.error ? <Alert tone="error">{upgrade.error}</Alert> : null}
       {upgrade.isSuccess && upgrade.result ? (
         <Alert tone="success">
-          Plan updated to {upgrade.result.newPlanCode}.{" "}
-          {upgrade.result.billedAmountCents > 0 ? `Invoice amount: ${formatCurrency(upgrade.result.billedAmountCents)}.` : "No charge was generated for this change."}
+          Redirecting to Stripe Checkout for {upgrade.result.targetPlanCode}.
         </Alert>
+      ) : null}
+      {checkoutStatus === "success" ? (
+        <Alert tone="success">Stripe confirmed the checkout. Billing will refresh after the webhook updates the subscription.</Alert>
+      ) : null}
+      {checkoutStatus === "cancel" ? (
+        <Alert>Stripe checkout was cancelled. Your current plan was not changed.</Alert>
       ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
@@ -70,6 +89,13 @@ export function PlanUpgradePanel() {
               </div>
               <Badge tone="teal">{summary?.subscription?.status ?? "INACTIVE"}</Badge>
             </div>
+            {canManageBilling ? (
+              <div>
+                <Button variant="secondary" isLoading={upgrade.isSubmitting} onClick={upgrade.openPortal}>
+                  Manage billing
+                </Button>
+              </div>
+            ) : null}
 
             <div className="grid gap-4 sm:grid-cols-3">
               <BillingFact
@@ -231,10 +257,54 @@ function PlanCard({
             variant={plan.code === "ENTERPRISE" ? "secondary" : "primary"}
             onClick={() => onUpgrade(plan.code === "ENTERPRISE" ? "ENTERPRISE" : "PRO")}
           >
-            {isCurrent ? "Current plan" : `Switch to ${plan.name}`}
+            {isCurrent ? "Current plan" : `Continue to Stripe`}
           </Button>
         )}
       </div>
     </div>
   );
+}
+
+const DISPLAY_PLAN_OVERRIDES: Record<UpgradePlanCode | "FREE", { monthlyAmountCents: number; maxProjects: number; maxUsers: number; monthlyRequests: number }> = {
+  FREE: {
+    monthlyAmountCents: 0,
+    maxProjects: 3,
+    maxUsers: 3,
+    monthlyRequests: 1000
+  },
+  PRO: {
+    monthlyAmountCents: 2000,
+    maxProjects: 30,
+    maxUsers: 10,
+    monthlyRequests: 50000
+  },
+  ENTERPRISE: {
+    monthlyAmountCents: 5000,
+    maxProjects: 100,
+    maxUsers: 50,
+    monthlyRequests: 250000
+  }
+};
+
+function normalizePlanForDisplay(plan: BillingPlan): BillingPlan {
+  const overrides = DISPLAY_PLAN_OVERRIDES[plan.code];
+  const limitOverrides: Record<string, number> = {
+    projects: overrides.maxProjects,
+    users: overrides.maxUsers,
+    monthly_requests: overrides.monthlyRequests
+  };
+
+  return {
+    ...plan,
+    isCustomizable: false,
+    monthlyAmountCents: overrides.monthlyAmountCents,
+    maxProjects: overrides.maxProjects,
+    maxUsers: overrides.maxUsers,
+    monthlyRequests: overrides.monthlyRequests,
+    limits: plan.limits.map((limit) => ({
+      ...limit,
+      limitValue: limitOverrides[limit.metric] ?? limit.limitValue,
+      isUnlimited: false
+    }))
+  };
 }

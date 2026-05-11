@@ -39,6 +39,10 @@ export type SubscriptionRow = {
   current_period_end: Date | null;
   cancelled_at: Date | null;
   cancellation_reason: string | null;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  stripe_price_id: string | null;
+  stripe_checkout_session_id: string | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -57,6 +61,7 @@ export type InvoiceRow = {
   issued_at: Date;
   due_at: Date | null;
   paid_at: Date | null;
+  provider_invoice_id: string | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -71,6 +76,7 @@ export type PaymentRow = {
   status: string;
   captured_at: Date | null;
   refunded_at: Date | null;
+  provider_payment_id: string | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -135,6 +141,10 @@ export type BillingSubscription = {
   currentPeriodEnd: Date | null;
   cancelledAt: Date | null;
   cancellationReason: string | null;
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  stripePriceId: string | null;
+  stripeCheckoutSessionId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -153,6 +163,7 @@ export type BillingInvoice = {
   issuedAt: Date;
   dueAt: Date | null;
   paidAt: Date | null;
+  providerInvoiceId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -167,6 +178,7 @@ export type BillingPayment = {
   status: string;
   capturedAt: Date | null;
   refundedAt: Date | null;
+  providerPaymentId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -238,6 +250,10 @@ export function mapSubscriptionRow(row: SubscriptionRow): BillingSubscription {
     currentPeriodEnd: row.current_period_end,
     cancelledAt: row.cancelled_at,
     cancellationReason: row.cancellation_reason,
+    stripeCustomerId: row.stripe_customer_id,
+    stripeSubscriptionId: row.stripe_subscription_id,
+    stripePriceId: row.stripe_price_id,
+    stripeCheckoutSessionId: row.stripe_checkout_session_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -258,6 +274,7 @@ export function mapInvoiceRow(row: InvoiceRow): BillingInvoice {
     issuedAt: row.issued_at,
     dueAt: row.due_at,
     paidAt: row.paid_at,
+    providerInvoiceId: row.provider_invoice_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -274,6 +291,7 @@ export function mapPaymentRow(row: PaymentRow): BillingPayment {
     status: row.status,
     capturedAt: row.captured_at,
     refundedAt: row.refunded_at,
+    providerPaymentId: row.provider_payment_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };

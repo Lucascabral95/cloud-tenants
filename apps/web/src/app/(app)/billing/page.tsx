@@ -5,7 +5,10 @@ import { PlanUpgradePanel } from "@/features/billing/components/plan-upgrade-pan
 export default function BillingPage() {
   return (
     <>
-      <PageHeader title="Billing" description="Review plan capacity and start plan upgrade workflows." />
+      <PageHeader
+        title="Billing"
+        description="Review plan capacity and start plan upgrade workflows."
+      />
       <Card>
         <CardHeader>
           <h2 className="text-base font-semibold text-ink">Plan upgrade</h2>

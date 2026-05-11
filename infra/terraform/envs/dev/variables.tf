@@ -119,16 +119,6 @@ variable "log_retention_days" {
   default = 30
 }
 
-variable "cache_node_type" {
-  type    = string
-  default = "cache.t3.micro"
-}
-
-variable "mq_host_instance_type" {
-  type    = string
-  default = "mq.m5.large"
-}
-
 variable "enable_nat_gateway" {
   type    = bool
   default = true
@@ -142,4 +132,41 @@ variable "single_nat_gateway" {
 variable "ecr_force_delete" {
   type    = bool
   default = true
+}
+
+variable "stripe_secret_key" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
+variable "stripe_webhook_secret" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
+variable "stripe_pro_price_id" {
+  type    = string
+  default = ""
+}
+
+variable "stripe_enterprise_price_id" {
+  type    = string
+  default = ""
+}
+
+variable "stripe_success_url" {
+  type    = string
+  default = ""
+}
+
+variable "stripe_cancel_url" {
+  type    = string
+  default = ""
+}
+
+variable "stripe_portal_return_url" {
+  type    = string
+  default = ""
 }

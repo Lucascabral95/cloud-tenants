@@ -8,6 +8,7 @@ import { PaymentsRepository } from "./infrastructure/postgres/payments.repositor
 import { PlansRepository } from "./infrastructure/postgres/plans.repository";
 import { SubscriptionsRepository } from "./infrastructure/postgres/subscriptions.repository";
 import { WebhookEventsRepository } from "./infrastructure/postgres/webhook-events.repository";
+import { StripeClient } from "./stripe/stripe-client";
 import { BillingService } from "./billing.service";
 
 @Module({
@@ -20,7 +21,8 @@ import { BillingService } from "./billing.service";
     PaymentsRepository,
     WebhookEventsRepository,
     IdempotencyRepository,
-    OutboxRepository
+    OutboxRepository,
+    StripeClient
   ],
   exports: [BillingService]
 })

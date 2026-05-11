@@ -42,6 +42,10 @@ export type BillingSubscription = {
   currentPeriodEnd: string | null;
   cancelledAt: string | null;
   cancellationReason: string | null;
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  stripePriceId: string | null;
+  stripeCheckoutSessionId: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -88,6 +92,17 @@ export type UpgradePlanResponse = {
   billedAmountCents: number;
 };
 
+export type CheckoutSessionResponse = {
+  checkoutUrl: string;
+  checkoutSessionId: string;
+  targetPlanCode: UpgradePlanCode;
+  status: "CHECKOUT_REQUIRED";
+};
+
+export type PortalSessionResponse = {
+  portalUrl: string;
+};
+
 export async function getBillingSummary() {
   return apiFetch<BillingSummary>("/api/billing/summary");
 }
@@ -104,5 +119,18 @@ export async function upgradePlan(input: { target_plan_code: UpgradePlanCode }) 
   return apiFetch<UpgradePlanResponse>("/api/billing/upgrade", {
     method: "POST",
     body: JSON.stringify(input)
+  });
+}
+
+export async function createCheckoutSession(input: { target_plan_code: UpgradePlanCode }) {
+  return apiFetch<CheckoutSessionResponse>("/api/billing/checkout", {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+}
+
+export async function createPortalSession() {
+  return apiFetch<PortalSessionResponse>("/api/billing/portal", {
+    method: "POST"
   });
 }

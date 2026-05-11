@@ -42,6 +42,43 @@ variable "auth_jwt_secret" {
   sensitive = true
 }
 
+variable "stripe_secret_key" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
+variable "stripe_webhook_secret" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
+variable "stripe_pro_price_id" {
+  type    = string
+  default = ""
+}
+
+variable "stripe_enterprise_price_id" {
+  type    = string
+  default = ""
+}
+
+variable "stripe_success_url" {
+  type    = string
+  default = ""
+}
+
+variable "stripe_cancel_url" {
+  type    = string
+  default = ""
+}
+
+variable "stripe_portal_return_url" {
+  type    = string
+  default = ""
+}
+
 variable "tags" {
   type    = map(string)
   default = {}

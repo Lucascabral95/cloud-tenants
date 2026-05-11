@@ -372,6 +372,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SagaAcceptedResponse"
+  /billing/checkout:
+    post:
+      summary: Create a Stripe Checkout session for a paid plan
+      operationId: createBillingCheckoutSession
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpgradePlanRequest"
+      responses:
+        "200":
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCheckoutSession"
+  /billing/portal:
+    post:
+      summary: Create a Stripe Customer Portal session
+      operationId: createBillingPortalSession
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Customer Portal session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingPortalSession"
+  /billing/stripe/webhook:
+    post:
+      summary: Receive Stripe billing webhooks
+      operationId: handleStripeBillingWebhook
+      security: []
+      responses:
+        "200":
+          description: Webhook accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StripeWebhookResult"
   /audit/logs:
     get:
       summary: List audit logs for the active tenant
@@ -933,6 +977,46 @@ components:
         target_plan_code:
           type: string
           enum: [PRO, ENTERPRISE]
+    BillingCheckoutSession:
+      type: object
+      required: [checkoutUrl, checkoutSessionId, targetPlanCode, status]
+      properties:
+        checkoutUrl:
+          type: string
+          format: uri
+        checkoutSessionId:
+          type: string
+        targetPlanCode:
+          type: string
+          enum: [PRO, ENTERPRISE]
+        status:
+          type: string
+          enum: [CHECKOUT_REQUIRED]
+    BillingPortalSession:
+      type: object
+      required: [portalUrl]
+      properties:
+        portalUrl:
+          type: string
+          format: uri
+    StripeWebhookResult:
+      type: object
+      required: [received, duplicate, planChanged]
+      properties:
+        received:
+          type: boolean
+        duplicate:
+          type: boolean
+        planChanged:
+          type: boolean
+        tenantId:
+          type: string
+          nullable: true
+          format: uuid
+        planCode:
+          type: string
+          nullable: true
+          enum: [FREE, PRO, ENTERPRISE]
     UsageSummary:
       type: object
       required: [tenant_id, period, metrics]

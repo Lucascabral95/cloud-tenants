@@ -4,7 +4,8 @@ import { DatabaseExecutor } from "../../../../infrastructure/database/database.t
 import { BillingWebhookEvent, mapWebhookEventRow, WebhookEventRow } from "./billing.mapper";
 import {
   INSERT_WEBHOOK_EVENT_SQL,
-  SELECT_WEBHOOK_EVENT_BY_PROVIDER_AND_EXTERNAL_ID_SQL
+  SELECT_WEBHOOK_EVENT_BY_PROVIDER_AND_EXTERNAL_ID_SQL,
+  UPDATE_WEBHOOK_EVENT_STATUS_SQL
 } from "./billing.queries";
 import { translateBillingStorageError } from "./billing.errors";
 
@@ -59,5 +60,22 @@ export class WebhookEventsRepository {
     } catch (error) {
       throw translateBillingStorageError(error);
     }
+  }
+
+  async markStatus(
+    input: {
+      provider: string;
+      externalId: string;
+      status: string;
+      processedAt: Date | null;
+    },
+    executor: DatabaseExecutor
+  ): Promise<void> {
+    await this.databaseService.query(
+      "billing.webhooks.mark-status",
+      UPDATE_WEBHOOK_EVENT_STATUS_SQL,
+      [input.provider, input.externalId, input.status, input.processedAt],
+      executor
+    );
   }
 }

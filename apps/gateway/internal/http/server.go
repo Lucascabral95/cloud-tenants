@@ -50,6 +50,9 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 	mux.HandleFunc("GET /api/v1/billing/summary", handleBillingSummary(authProxy, billingProxy))
 	mux.HandleFunc("GET /api/v1/billing/plans", handleBillingPlans(authProxy, billingProxy))
 	mux.HandleFunc("GET /api/v1/billing/invoices", handleBillingInvoices(authProxy, billingProxy))
+	mux.HandleFunc("POST /api/v1/billing/checkout", handleBillingCheckout(authProxy, billingProxy))
+	mux.HandleFunc("POST /api/v1/billing/portal", handleBillingPortal(authProxy, billingProxy))
+	mux.HandleFunc("POST /api/v1/billing/stripe/webhook", handleBillingStripeWebhook(billingProxy, usageProxy))
 	mux.HandleFunc("POST /api/v1/billing/upgrade", handleBillingUpgrade(authProxy, billingProxy, usageProxy))
 	mux.HandleFunc("GET /api/v1/audit/logs", handleAuditLogs(authProxy, auditProxy, usageProxy))
 	mux.HandleFunc("GET /api/v1/audit/facets", handleAuditFacets(authProxy, auditProxy))
@@ -460,6 +463,90 @@ func handleBillingInvoices(auth authProxy, billing serviceProxy) stdhttp.Handler
 	}
 }
 
+func handleBillingCheckout(auth authProxy, billing serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+
+		body, ok := readObjectBody(w, r)
+		if !ok {
+			return
+		}
+		body["tenant_id"] = currentIdentity.Tenant.ID
+		body["changed_by"] = currentIdentity.User.ID
+		body["customer_email"] = currentIdentity.User.Email
+		body["idempotency_key"] = r.Header.Get("Idempotency-Key")
+
+		result, status, err := serviceJSON(r.Context(), billing, stdhttp.MethodPost, "/internal/billing/checkout", nil, body)
+		if err != nil {
+			writeUpstreamError(w, r, billing, err)
+			return
+		}
+
+		writeRawJSON(w, status, result)
+	}
+}
+
+func handleBillingPortal(auth authProxy, billing serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		currentIdentity, ok := authenticate(w, r, auth)
+		if !ok {
+			return
+		}
+
+		result, status, err := serviceJSON(r.Context(), billing, stdhttp.MethodPost, "/internal/billing/portal", nil, map[string]any{
+			"tenant_id":       currentIdentity.Tenant.ID,
+			"idempotency_key": r.Header.Get("Idempotency-Key"),
+		})
+		if err != nil {
+			writeUpstreamError(w, r, billing, err)
+			return
+		}
+
+		writeRawJSON(w, status, result)
+	}
+}
+
+func handleBillingStripeWebhook(billing serviceProxy, usage serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			writeJSON(w, stdhttp.StatusBadRequest, map[string]string{
+				"code":           "VALIDATION_ERROR",
+				"message":        "Stripe webhook body is invalid.",
+				"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+			})
+			return
+		}
+		defer r.Body.Close()
+
+		result, status, err := serviceRawJSON(r.Context(), billing, stdhttp.MethodPost, "/internal/billing/stripe/webhook", body, map[string]string{
+			"Content-Type":     r.Header.Get("Content-Type"),
+			"Stripe-Signature": r.Header.Get("Stripe-Signature"),
+		})
+		if err != nil {
+			writeUpstreamError(w, r, billing, err)
+			return
+		}
+
+		if status < 400 && boolFromMap(result, "planChanged") {
+			tenantID := stringFromMap(result, "tenantId")
+			planCode := stringFromMap(result, "planCode")
+			if tenantID != "" && planCode != "" {
+				_, syncStatus, syncErr := serviceJSON(r.Context(), usage, stdhttp.MethodPost, "/internal/usage/plan-limits/sync", nil, map[string]any{
+					"tenant_id": tenantID,
+					"plan_code": planCode,
+				})
+				result["usageSynced"] = syncErr == nil && syncStatus < 400
+			}
+		}
+
+		writeRawJSON(w, status, result)
+	}
+}
+
 func handleBillingUpgrade(auth authProxy, billing serviceProxy, usage serviceProxy) stdhttp.HandlerFunc {
 	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		currentIdentity, ok := authenticate(w, r, auth)
@@ -758,6 +845,38 @@ func serviceJSON(ctx context.Context, proxy serviceProxy, method, path string, q
 	return responseBody, response.StatusCode, nil
 }
 
+func serviceRawJSON(ctx context.Context, proxy serviceProxy, method, path string, body []byte, headers map[string]string) (map[string]any, int, error) {
+	request, err := stdhttp.NewRequestWithContext(ctx, method, proxy.baseURL+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, 0, err
+	}
+	request.Header.Set("X-Correlation-Id", middleware.CorrelationIDFromContext(ctx))
+	for key, value := range headers {
+		if value != "" {
+			request.Header.Set(key, value)
+		}
+	}
+	if proxy.internalToken != "" {
+		request.Header.Set("X-Internal-Service-Token", proxy.internalToken)
+	}
+
+	response, err := proxy.client.Do(request)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode == stdhttp.StatusNoContent {
+		return map[string]any{}, response.StatusCode, nil
+	}
+
+	var responseBody map[string]any
+	if err := json.NewDecoder(response.Body).Decode(&responseBody); err != nil {
+		return nil, 0, err
+	}
+	return responseBody, response.StatusCode, nil
+}
+
 func postServiceJSON(ctx context.Context, proxy serviceProxy, path string, body any) error {
 	_, status, err := serviceJSON(ctx, proxy, stdhttp.MethodPost, path, nil, body)
 	if err != nil {
@@ -932,6 +1051,13 @@ func stringFromMap(value map[string]any, key string) string {
 		return raw
 	}
 	return ""
+}
+
+func boolFromMap(value map[string]any, key string) bool {
+	if raw, ok := value[key].(bool); ok {
+		return raw
+	}
+	return false
 }
 
 func splitPath(path string) []string {

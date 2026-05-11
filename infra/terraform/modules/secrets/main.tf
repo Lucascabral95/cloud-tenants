@@ -118,7 +118,14 @@ locals {
     }
 
     "billing-service" = {
-      BILLING_DATABASE_URL = local.node_database_urls["billing-service"]
+      BILLING_DATABASE_URL          = local.node_database_urls["billing-service"]
+      STRIPE_SECRET_KEY             = var.stripe_secret_key
+      STRIPE_WEBHOOK_SECRET         = var.stripe_webhook_secret
+      STRIPE_PRO_PRICE_ID           = var.stripe_pro_price_id
+      STRIPE_ENTERPRISE_PRICE_ID    = var.stripe_enterprise_price_id
+      STRIPE_SUCCESS_URL            = var.stripe_success_url
+      STRIPE_CANCEL_URL             = var.stripe_cancel_url
+      STRIPE_PORTAL_RETURN_URL      = var.stripe_portal_return_url
     }
 
     "usage-service" = {
@@ -158,7 +165,16 @@ locals {
     gateway             = ["INTERNAL_API_TOKEN"]
     "auth-service"      = ["AUTH_DATABASE_URL", "AUTH_JWT_SECRET"]
     "tenant-service"    = ["TENANT_DATABASE_URL"]
-    "billing-service"   = ["BILLING_DATABASE_URL"]
+    "billing-service" = [
+      "BILLING_DATABASE_URL",
+      "STRIPE_SECRET_KEY",
+      "STRIPE_WEBHOOK_SECRET",
+      "STRIPE_PRO_PRICE_ID",
+      "STRIPE_ENTERPRISE_PRICE_ID",
+      "STRIPE_SUCCESS_URL",
+      "STRIPE_CANCEL_URL",
+      "STRIPE_PORTAL_RETURN_URL"
+    ]
     "usage-service"     = ["USAGE_DATABASE_URL"]
     "project-service"   = ["PROJECT_DATABASE_URL"]
     "audit-service"     = ["AUDIT_DATABASE_URL", "INTERNAL_API_TOKEN"]

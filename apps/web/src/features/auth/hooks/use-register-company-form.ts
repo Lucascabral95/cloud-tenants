@@ -41,6 +41,11 @@ export function useRegisterCompanyForm() {
     form,
     isSubmitting: mutation.isPending,
     isSuccess: mutation.isSuccess,
-    onSubmit: form.handleSubmit((values) => mutation.mutate(values))
+    onSubmit: form.handleSubmit((values) =>
+      mutation.mutate({
+        ...values,
+        initial_plan_code: "FREE"
+      })
+    )
   };
 }

@@ -6,7 +6,8 @@ import {
   HttpException,
   HttpStatus,
   Post,
-  Query
+  Query,
+  Req
 } from "@nestjs/common";
 import { z } from "zod";
 import {
@@ -29,6 +30,15 @@ const billingUpgradeSchema = z.object({
   tenant_id: z.string().uuid(),
   target_plan_code: z.enum(["PRO", "ENTERPRISE"]),
   changed_by: z.string().uuid(),
+  idempotency_key: z.string().min(8)
+});
+
+const billingCheckoutSchema = billingUpgradeSchema.extend({
+  customer_email: z.string().email().nullable().optional()
+});
+
+const billingPortalSchema = z.object({
+  tenant_id: z.string().uuid(),
   idempotency_key: z.string().min(8)
 });
 
@@ -103,6 +113,81 @@ export class BillingHttpController {
       throw translateBillingHttpError(error);
     }
   }
+
+  @Post("checkout")
+  async createCheckoutSession(@Body() body: unknown) {
+    const parsed = billingCheckoutSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Invalid billing checkout request",
+        correlation_id: "billing-service"
+      });
+    }
+
+    try {
+      return await this.billingService.createCheckoutSession({
+        tenantId: parsed.data.tenant_id,
+        targetPlanCode: parsed.data.target_plan_code,
+        changedBy: parsed.data.changed_by,
+        customerEmail: parsed.data.customer_email ?? null,
+        idempotencyKey: parsed.data.idempotency_key
+      });
+    } catch (error) {
+      throw translateBillingHttpError(error);
+    }
+  }
+
+  @Post("portal")
+  async createPortalSession(@Body() body: unknown) {
+    const parsed = billingPortalSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Invalid billing portal request",
+        correlation_id: "billing-service"
+      });
+    }
+
+    try {
+      return await this.billingService.createPortalSession({
+        tenantId: parsed.data.tenant_id,
+        idempotencyKey: parsed.data.idempotency_key
+      });
+    } catch (error) {
+      throw translateBillingHttpError(error);
+    }
+  }
+
+  @Post("stripe/webhook")
+  async handleStripeWebhook(@Req() request: { rawBody?: Buffer; headers: Record<string, string | string[] | undefined> }) {
+    const signature = headerValue(request.headers["stripe-signature"]);
+    const rawBody = request.rawBody;
+
+    if (!rawBody || !signature) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: "Stripe webhook raw body and signature are required",
+        correlation_id: "billing-service"
+      });
+    }
+
+    try {
+      return await this.billingService.handleStripeWebhook({
+        rawBody,
+        signature
+      });
+    } catch (error) {
+      if (isStripeWebhookValidationError(error)) {
+        throw new BadRequestException({
+          code: "STRIPE_WEBHOOK_INVALID",
+          message: error instanceof Error ? error.message : "Stripe webhook is invalid",
+          correlation_id: "billing-service"
+        });
+      }
+      throw translateBillingHttpError(error);
+    }
+  }
 }
 
 function translateBillingHttpError(error: unknown): HttpException {
@@ -147,4 +232,16 @@ function translateBillingHttpError(error: unknown): HttpException {
     },
     HttpStatus.INTERNAL_SERVER_ERROR
   );
+}
+
+function headerValue(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+function isStripeWebhookValidationError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  return /signature|timestamp|payload/i.test(error.message);
 }
