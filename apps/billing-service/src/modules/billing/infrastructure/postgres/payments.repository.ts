@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../../../../infrastructure/database/database.service";
 import { DatabaseExecutor } from "../../../../infrastructure/database/database.types";
 import { BillingPayment, mapPaymentRow, PaymentRow } from "./billing.mapper";
-import { INSERT_PAYMENT_ATTEMPT_SQL, INSERT_PAYMENT_SQL } from "./billing.queries";
+import { INSERT_PAYMENT_ATTEMPT_SQL, INSERT_PAYMENT_SQL, UPSERT_PROVIDER_PAYMENT_SQL } from "./billing.queries";
 import { translateBillingStorageError } from "./billing.errors";
 
 @Injectable()
@@ -69,5 +69,37 @@ export class PaymentsRepository {
       ],
       executor
     );
+  }
+
+  async upsertProviderPayment(
+    input: {
+      tenantId: string;
+      invoiceId: string;
+      provider: string;
+      amountCents: number;
+      currency: string;
+      status: string;
+      capturedAt: Date | null;
+      providerPaymentId: string;
+    },
+    executor: DatabaseExecutor
+  ): Promise<BillingPayment> {
+    const result = await this.databaseService.query<PaymentRow>(
+      "billing.payments.upsert-provider-payment",
+      UPSERT_PROVIDER_PAYMENT_SQL,
+      [
+        input.tenantId,
+        input.invoiceId,
+        input.provider,
+        input.amountCents,
+        input.currency,
+        input.status,
+        input.capturedAt,
+        input.providerPaymentId
+      ],
+      executor
+    );
+
+    return mapPaymentRow(result.rows[0]);
   }
 }

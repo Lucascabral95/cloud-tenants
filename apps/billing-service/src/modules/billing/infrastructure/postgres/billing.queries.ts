@@ -79,6 +79,10 @@ export const SELECT_CURRENT_SUBSCRIPTION_BY_TENANT_SQL = `
     current_period_end,
     cancelled_at,
     cancellation_reason,
+    stripe_customer_id,
+    stripe_subscription_id,
+    stripe_price_id,
+    stripe_checkout_session_id,
     created_at,
     updated_at
   FROM subscriptions
@@ -112,6 +116,10 @@ export const INSERT_SUBSCRIPTION_SQL = `
     current_period_end,
     cancelled_at,
     cancellation_reason,
+    stripe_customer_id,
+    stripe_subscription_id,
+    stripe_price_id,
+    stripe_checkout_session_id,
     created_at,
     updated_at
 `;
@@ -137,6 +145,99 @@ export const UPDATE_SUBSCRIPTION_PLAN_SQL = `
     current_period_end,
     cancelled_at,
     cancellation_reason,
+    stripe_customer_id,
+    stripe_subscription_id,
+    stripe_price_id,
+    stripe_checkout_session_id,
+    created_at,
+    updated_at
+`;
+
+export const SELECT_SUBSCRIPTION_BY_STRIPE_SUBSCRIPTION_ID_SQL = `
+  SELECT
+    id,
+    tenant_id,
+    plan_code,
+    status,
+    billing_cycle,
+    starts_at,
+    trial_ends_at,
+    current_period_start,
+    current_period_end,
+    cancelled_at,
+    cancellation_reason,
+    stripe_customer_id,
+    stripe_subscription_id,
+    stripe_price_id,
+    stripe_checkout_session_id,
+    created_at,
+    updated_at
+  FROM subscriptions
+  WHERE stripe_subscription_id = $1
+  ORDER BY created_at DESC
+  LIMIT 1
+  FOR UPDATE
+`;
+
+export const UPDATE_SUBSCRIPTION_STRIPE_CHECKOUT_SQL = `
+  UPDATE subscriptions
+  SET stripe_customer_id = COALESCE($2, stripe_customer_id),
+      stripe_subscription_id = COALESCE($3, stripe_subscription_id),
+      stripe_price_id = COALESCE($4, stripe_price_id),
+      stripe_checkout_session_id = COALESCE($5, stripe_checkout_session_id),
+      updated_at = now()
+  WHERE id = $1
+  RETURNING
+    id,
+    tenant_id,
+    plan_code,
+    status,
+    billing_cycle,
+    starts_at,
+    trial_ends_at,
+    current_period_start,
+    current_period_end,
+    cancelled_at,
+    cancellation_reason,
+    stripe_customer_id,
+    stripe_subscription_id,
+    stripe_price_id,
+    stripe_checkout_session_id,
+    created_at,
+    updated_at
+`;
+
+export const UPDATE_SUBSCRIPTION_FROM_STRIPE_SQL = `
+  UPDATE subscriptions
+  SET plan_code = $2,
+      status = $3,
+      billing_cycle = $4,
+      current_period_start = $5,
+      current_period_end = $6,
+      cancelled_at = $7,
+      cancellation_reason = $8,
+      stripe_customer_id = COALESCE($9, stripe_customer_id),
+      stripe_subscription_id = COALESCE($10, stripe_subscription_id),
+      stripe_price_id = COALESCE($11, stripe_price_id),
+      stripe_checkout_session_id = COALESCE($12, stripe_checkout_session_id),
+      updated_at = now()
+  WHERE id = $1
+  RETURNING
+    id,
+    tenant_id,
+    plan_code,
+    status,
+    billing_cycle,
+    starts_at,
+    trial_ends_at,
+    current_period_start,
+    current_period_end,
+    cancelled_at,
+    cancellation_reason,
+    stripe_customer_id,
+    stripe_subscription_id,
+    stripe_price_id,
+    stripe_checkout_session_id,
     created_at,
     updated_at
 `;
@@ -184,6 +285,7 @@ export const INSERT_INVOICE_SQL = `
     issued_at,
     due_at,
     paid_at,
+    provider_invoice_id,
     created_at,
     updated_at
 `;
@@ -203,12 +305,60 @@ export const SELECT_RECENT_INVOICES_BY_TENANT_SQL = `
     issued_at,
     due_at,
     paid_at,
+    provider_invoice_id,
     created_at,
     updated_at
   FROM invoices
   WHERE tenant_id = $1
   ORDER BY issued_at DESC
   LIMIT $2
+`;
+
+export const UPSERT_PROVIDER_INVOICE_SQL = `
+  INSERT INTO invoices (
+    tenant_id,
+    subscription_id,
+    number,
+    currency,
+    status,
+    amount_cents,
+    subtotal_cents,
+    tax_cents,
+    total_cents,
+    issued_at,
+    due_at,
+    paid_at,
+    provider_invoice_id
+  )
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+  ON CONFLICT (provider_invoice_id)
+  WHERE provider_invoice_id IS NOT NULL
+  DO UPDATE SET
+    status = EXCLUDED.status,
+    amount_cents = EXCLUDED.amount_cents,
+    subtotal_cents = EXCLUDED.subtotal_cents,
+    tax_cents = EXCLUDED.tax_cents,
+    total_cents = EXCLUDED.total_cents,
+    due_at = EXCLUDED.due_at,
+    paid_at = COALESCE(EXCLUDED.paid_at, invoices.paid_at),
+    updated_at = now()
+  RETURNING
+    id,
+    tenant_id,
+    subscription_id,
+    number,
+    currency,
+    status,
+    amount_cents,
+    subtotal_cents,
+    tax_cents,
+    total_cents,
+    issued_at,
+    due_at,
+    paid_at,
+    provider_invoice_id,
+    created_at,
+    updated_at
 `;
 
 export const INSERT_PAYMENT_SQL = `
@@ -232,6 +382,41 @@ export const INSERT_PAYMENT_SQL = `
     status,
     captured_at,
     refunded_at,
+    provider_payment_id,
+    created_at,
+    updated_at
+`;
+
+export const UPSERT_PROVIDER_PAYMENT_SQL = `
+  INSERT INTO payments (
+    tenant_id,
+    invoice_id,
+    provider,
+    amount_cents,
+    currency,
+    status,
+    captured_at,
+    provider_payment_id
+  )
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+  ON CONFLICT (provider_payment_id)
+  WHERE provider_payment_id IS NOT NULL
+  DO UPDATE SET
+    status = EXCLUDED.status,
+    amount_cents = EXCLUDED.amount_cents,
+    captured_at = COALESCE(EXCLUDED.captured_at, payments.captured_at),
+    updated_at = now()
+  RETURNING
+    id,
+    tenant_id,
+    invoice_id,
+    provider,
+    amount_cents,
+    currency,
+    status,
+    captured_at,
+    refunded_at,
+    provider_payment_id,
     created_at,
     updated_at
 `;
@@ -247,6 +432,7 @@ export const INSERT_PAYMENT_ATTEMPT_SQL = `
     processed_at
   )
   VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+  ON CONFLICT (payment_id, attempt_number) DO NOTHING
 `;
 
 export const SELECT_WEBHOOK_EVENT_BY_PROVIDER_AND_EXTERNAL_ID_SQL = `
@@ -268,6 +454,14 @@ export const INSERT_WEBHOOK_EVENT_SQL = `
   )
   VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7)
   RETURNING id, provider, external_id, event_type, status, processed_at, created_at
+`;
+
+export const UPDATE_WEBHOOK_EVENT_STATUS_SQL = `
+  UPDATE webhook_events
+  SET status = $3,
+      processed_at = $4
+  WHERE provider = $1
+    AND external_id = $2
 `;
 
 export const INSERT_BILLING_EVENT_SQL = `

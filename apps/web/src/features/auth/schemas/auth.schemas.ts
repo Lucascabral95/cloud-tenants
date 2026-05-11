@@ -64,7 +64,7 @@ export const registerCompanySchema = z.object({
   owner_email: z.string().trim().email("Ingresa un correo valido."),
   owner_full_name: z.string().trim().min(2, "El nombre debe tener al menos 2 caracteres."),
   owner_password: strongPasswordSchema,
-  initial_plan_code: z.enum(["FREE", "PRO", "ENTERPRISE"]).default("FREE")
+  initial_plan_code: z.literal("FREE").default("FREE")
 });
 
 export type LoginFormValues = z.infer<typeof loginSchema>;

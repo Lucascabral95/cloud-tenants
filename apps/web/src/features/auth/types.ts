@@ -32,7 +32,7 @@ export type RegisterCompanyRequest = {
   owner_email: string;
   owner_password: string;
   owner_full_name: string;
-  initial_plan_code: "FREE" | "PRO" | "ENTERPRISE";
+  initial_plan_code: "FREE";
 };
 
 export type RegisterCompanyResponse = {

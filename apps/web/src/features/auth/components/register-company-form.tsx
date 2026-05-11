@@ -4,7 +4,6 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { AuthDivider } from "./auth-divider";
 import { AuthProviderGrid } from "./auth-provider-grid";
 import { AuthRouteLink } from "./auth-route-link";
@@ -108,15 +107,13 @@ export function RegisterCompanyForm() {
           label="Plan inicial"
           error={errors.initial_plan_code?.message}
         >
-          <Select
+          <Input
             className={inputClassName}
             id="initial_plan_code"
-            {...register("initial_plan_code")}
-          >
-            <option value="FREE">FREE</option>
-            <option value="PRO">PRO</option>
-            <option value="ENTERPRISE">ENTERPRISE</option>
-          </Select>
+            readOnly
+            value="FREE"
+          />
+          <input type="hidden" {...register("initial_plan_code")} value="FREE" />
         </FormField>
 
         <Button

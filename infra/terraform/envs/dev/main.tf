@@ -493,9 +493,16 @@ module "secrets" {
     service => password.result
   }
 
-  internal_api_token = random_password.internal_api_token.result
-  auth_jwt_secret    = random_password.auth_jwt_secret.result
-  tags               = local.common_tags
+  internal_api_token         = random_password.internal_api_token.result
+  auth_jwt_secret            = random_password.auth_jwt_secret.result
+  stripe_secret_key          = var.stripe_secret_key
+  stripe_webhook_secret      = var.stripe_webhook_secret
+  stripe_pro_price_id        = var.stripe_pro_price_id
+  stripe_enterprise_price_id = var.stripe_enterprise_price_id
+  stripe_success_url         = var.stripe_success_url != "" ? var.stripe_success_url : "${local.public_base_url}/billing?checkout=success"
+  stripe_cancel_url          = var.stripe_cancel_url != "" ? var.stripe_cancel_url : "${local.public_base_url}/billing?checkout=cancel"
+  stripe_portal_return_url   = var.stripe_portal_return_url != "" ? var.stripe_portal_return_url : "${local.public_base_url}/billing"
+  tags                       = local.common_tags
 }
 
 module "cache" {
