@@ -3,7 +3,7 @@ jest.mock("../../_lib/gateway", () => ({
 }));
 
 import { gatewayFetch } from "../../_lib/gateway";
-import { isLocalFrontendRequest, sendCheckoutRequest } from "./route";
+import { isLocalFrontendRequest, sendCheckoutRequest } from "./checkout-request";
 
 describe("billing checkout route helpers", () => {
   const gatewayFetchMock = gatewayFetch as jest.MockedFunction<typeof gatewayFetch>;
