@@ -15,6 +15,8 @@ const checkoutSchema = z.object({
   target_plan_code: z.enum(["PRO", "ENTERPRISE"]),
 });
 
+type CheckoutRouteRequest = Pick<NextRequest, "nextUrl">;
+
 export async function POST(request: NextRequest) {
   const token = getToken(request);
 
@@ -72,13 +74,13 @@ export async function POST(request: NextRequest) {
   }
 }
 
-function isLocalFrontendRequest(request: NextRequest): boolean {
+export function isLocalFrontendRequest(request: CheckoutRouteRequest): boolean {
   const hostname = request.nextUrl.hostname.toLowerCase();
   return hostname === "localhost" || hostname === "127.0.0.1";
 }
 
-async function sendCheckoutRequest(
-  request: NextRequest,
+export async function sendCheckoutRequest(
+  request: CheckoutRouteRequest,
   requestInit: RequestInit,
 ): Promise<Response> {
   if (!isLocalFrontendRequest(request)) {

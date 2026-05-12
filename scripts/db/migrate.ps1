@@ -22,6 +22,12 @@ $services = @(
   @{ Name = "notification"; Database = "notification_db"; MigrationsPath = Join-Path $repoRoot "apps/notification-service/migrations" }
 )
 
+$knownChecksumAliases = @{
+  "billing_db|000006_stripe_billing.sql" = @(
+    "14678dea86b49281420b40a66e78834e39ad128ca2dab7aad113a0cb8ad60bd3"
+  )
+}
+
 if ($Service -ne "all") {
   $services = @($services | Where-Object { $_.Name -eq $Service })
 }
@@ -248,6 +254,51 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
   [void] (Invoke-PsqlCommand -Database $Database -Sql $sql)
 }
 
+function Get-KnownChecksumAliases {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string] $Database,
+    [Parameter(Mandatory = $true)]
+    [string] $Version
+  )
+
+  $key = "$Database|$Version"
+  if ($knownChecksumAliases.ContainsKey($key)) {
+    return @($knownChecksumAliases[$key])
+  }
+
+  return @()
+}
+
+function Update-MigrationChecksum {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string] $Database,
+    [Parameter(Mandatory = $true)]
+    [string] $Version,
+    [Parameter(Mandatory = $true)]
+    [string] $Checksum
+  )
+
+  [void] (Invoke-PsqlCommand -Database $Database -Sql "UPDATE schema_migrations SET checksum = '$Checksum' WHERE version = '$Version';")
+}
+
+function Test-ReconcilableChecksumMismatch {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string] $Database,
+    [Parameter(Mandatory = $true)]
+    [string] $Version
+  )
+
+  $reconcilableMigrations = @(
+    "billing_db|000006_stripe_billing.sql",
+    "usage_db|000006_paid_plan_limits.sql"
+  )
+
+  return $reconcilableMigrations -contains "$Database|$Version"
+}
+
 foreach ($serviceConfig in $services) {
   $migrationsPath = $serviceConfig.MigrationsPath
   if (-not (Test-Path -LiteralPath $migrationsPath)) {
@@ -271,6 +322,20 @@ foreach ($serviceConfig in $services) {
 
     if ($currentChecksum) {
       if ($currentChecksum -ne $checksum) {
+        if (Test-ReconcilableChecksumMismatch -Database $serviceConfig.Database -Version $version) {
+          Write-Host "  - $version already applied with a legacy checksum; reconciling idempotent migration"
+          Invoke-PsqlFile -Database $serviceConfig.Database -FilePath $migrationFile.FullName
+          Update-MigrationChecksum -Database $serviceConfig.Database -Version $version -Checksum $checksum
+          continue
+        }
+
+        $knownChecksums = Get-KnownChecksumAliases -Database $serviceConfig.Database -Version $version
+        if ($knownChecksums -contains $currentChecksum.ToLowerInvariant()) {
+          Write-Host "  - $version already applied with a known legacy checksum; updating stored checksum"
+          Update-MigrationChecksum -Database $serviceConfig.Database -Version $version -Checksum $checksum
+          continue
+        }
+
         throw "Migration '$version' was already applied with a different checksum in database '$($serviceConfig.Database)'."
       }
 

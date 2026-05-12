@@ -14,6 +14,14 @@ export function useUpgradePlan() {
     mutationFn: createCheckoutSession,
     onMutate: () => setError(null),
     onSuccess: async (result) => {
+      if (!isStripeCheckoutUrl(result.checkoutUrl)) {
+        console.warn(
+          `[billing.checkout] request failed message=invalid-checkout-url checkout_url=${result.checkoutUrl}`
+        );
+        setError("Could not start Stripe Checkout.");
+        return;
+      }
+
       await queryClient.invalidateQueries({ queryKey: ["billing-summary"] });
       await queryClient.invalidateQueries({ queryKey: ["billing-plans"] });
       await queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
@@ -59,4 +67,13 @@ export function useUpgradePlan() {
     upgradeTo: (target_plan_code: UpgradePlanCode) => mutation.mutate({ target_plan_code }),
     openPortal: () => portalMutation.mutate()
   };
+}
+
+export function isStripeCheckoutUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "checkout.stripe.com";
+  } catch {
+    return false;
+  }
 }

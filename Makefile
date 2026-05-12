@@ -1,4 +1,6 @@
 COMPOSE_FILE := deploy/compose/docker-compose.yml
+COMPOSE_ENV_FILE := $(if $(wildcard .env),--env-file .env,)
+COMPOSE := docker compose $(COMPOSE_ENV_FILE) -f $(COMPOSE_FILE)
 TF_DIR := infra/terraform/envs/dev
 TF_BOOTSTRAP_DIR := infra/terraform/bootstrap
 export DOCKER_CONFIG := $(CURDIR)/.docker
@@ -137,71 +139,71 @@ ci: lint test docker-config build
 dev: dev-up
 
 dev-up:
-	docker compose -f $(COMPOSE_FILE) up -d
+	$(COMPOSE) up -d
 
 dev-build-up:
-	docker compose -f $(COMPOSE_FILE) up --build -d
+	$(COMPOSE) up --build -d
 
 dev-recreate-web:
-	docker compose -f $(COMPOSE_FILE) up -d --force-recreate web
+	$(COMPOSE) up -d --force-recreate web
 
 dev-recreate-api:
-	docker compose -f $(COMPOSE_FILE) up -d --force-recreate $(API_SERVICES)
+	$(COMPOSE) up -d --force-recreate $(API_SERVICES)
 
 dev-recreate-nest:
-	docker compose -f $(COMPOSE_FILE) up -d --force-recreate $(NEST_SERVICES)
+	$(COMPOSE) up -d --force-recreate $(NEST_SERVICES)
 
 dev-refresh-api: docker-build-api dev-recreate-api
 
 dev-down:
-	docker compose -f $(COMPOSE_FILE) down
+	$(COMPOSE) down
 
 dev-restart: dev-down dev-up
 
 dev-reset:
-	docker compose -f $(COMPOSE_FILE) down -v --remove-orphans
+	$(COMPOSE) down -v --remove-orphans
 
 dev-ps:
-	docker compose -f $(COMPOSE_FILE) ps
+	$(COMPOSE) ps
 
 dev-logs:
-	docker compose -f $(COMPOSE_FILE) logs -f
+	$(COMPOSE) logs -f
 
 rabbitmq-reset:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/reset-rabbitmq.ps1
 
 docker-config:
-	docker compose -f $(COMPOSE_FILE) config --quiet
+	$(COMPOSE) config --quiet
 
 docker-build:
-	docker compose -f $(COMPOSE_FILE) build
+	$(COMPOSE) build
 
 docker-build-web:
-	docker compose -f $(COMPOSE_FILE) build web
+	$(COMPOSE) build web
 
 docker-build-web-no-cache:
-	docker compose -f $(COMPOSE_FILE) build --no-cache web
+	$(COMPOSE) build --no-cache web
 
 docker-build-api:
-	docker compose -f $(COMPOSE_FILE) build $(API_SERVICES)
+	$(COMPOSE) build $(API_SERVICES)
 
 docker-build-api-no-cache:
-	docker compose -f $(COMPOSE_FILE) build --no-cache $(API_SERVICES)
+	$(COMPOSE) build --no-cache $(API_SERVICES)
 
 docker-build-nest:
-	docker compose -f $(COMPOSE_FILE) build $(NEST_SERVICES)
+	$(COMPOSE) build $(NEST_SERVICES)
 
 docker-build-nest-no-cache:
-	docker compose -f $(COMPOSE_FILE) build --no-cache $(NEST_SERVICES)
+	$(COMPOSE) build --no-cache $(NEST_SERVICES)
 
 docker-build-no-cache:
-	docker compose -f $(COMPOSE_FILE) build --no-cache
+	$(COMPOSE) build --no-cache
 
 infra-up:
-	docker compose -f $(COMPOSE_FILE) up -d $(INFRA_SERVICES)
+	$(COMPOSE) up -d $(INFRA_SERVICES)
 
 infra-down:
-	docker compose -f $(COMPOSE_FILE) stop $(INFRA_SERVICES)
+	$(COMPOSE) stop $(INFRA_SERVICES)
 
 go-test:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-go.ps1
