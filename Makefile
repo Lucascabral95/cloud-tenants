@@ -15,7 +15,7 @@ INFRA_SERVICES := postgres redis rabbitmq prometheus grafana loki tempo
 	node-test node-lint node-build web-dev auth-dev billing-dev saga-dev \
 	proto-lint proto-generate proto-generate-ts db-migrate db-migrate-auth db-migrate-tenant db-migrate-billing db-migrate-usage db-migrate-project db-migrate-audit db-migrate-saga db-migrate-notification \
 	tf-fmt tf-bootstrap-init tf-bootstrap-plan tf-bootstrap-apply tf-init tf-validate deploy-plan deploy-apply deploy-destroy deploy-push-images deploy-migrate deploy-smoke docker-build-db-migrator \
-	aws-first-time-setup aws-plan aws-apply aws-apply-ecr aws-create-from-zero aws-deploy aws-destroy aws-detach-ecr-state aws-force-unlock aws-sync-dev-foundation aws-setup-files aws-bootstrap-init aws-bootstrap-plan aws-bootstrap-apply aws-import-github-oidc aws-print-github-role aws-infra-init aws-infra-validate aws-deploy-plan aws-deploy-apply aws-push-images aws-run-migrations aws-redeploy-services aws-smoke-test aws-print-urls
+	aws-first-time-setup aws-plan aws-apply aws-apply-ecr aws-create-from-zero aws-deploy aws-destroy aws-detach-ecr-state aws-force-unlock aws-sync-dev-foundation aws-sync-stripe-vars aws-setup-files aws-bootstrap-init aws-bootstrap-plan aws-bootstrap-apply aws-import-github-oidc aws-print-github-role aws-infra-init aws-infra-validate aws-deploy-plan aws-deploy-apply aws-push-images aws-run-migrations aws-redeploy-services aws-smoke-test aws-print-urls
 
 help:
 	@echo "CloudTenants commands:"
@@ -94,6 +94,7 @@ help:
 	@echo "  make aws-destroy       Destroy AWS dev, keeping ECR repositories and images"
 	@echo "  make aws-force-unlock LOCK_ID=<id> Remove a stale Terraform lock for AWS dev"
 	@echo "  make aws-sync-dev-foundation Restore/import existing dev secrets and security groups before apply"
+	@echo "  make aws-sync-stripe-vars Copy Stripe values from .env into dev Terraform tfvars"
 	@echo "  make aws-setup-files   Create local Terraform tfvars files from project defaults"
 	@echo "  make aws-bootstrap-init Initialize AWS Terraform bootstrap"
 	@echo "  make aws-bootstrap-plan Preview AWS remote-state and GitHub OIDC bootstrap"
@@ -341,7 +342,7 @@ deploy-smoke:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/smoke-aws.ps1 -TerraformDir $(TF_DIR)
 
 aws-setup-files:
-	powershell -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Test-Path 'infra/terraform/envs/dev/terraform.tfvars')) { Copy-Item 'infra/terraform/envs/dev/terraform.tfvars.example' 'infra/terraform/envs/dev/terraform.tfvars' }; if (-not (Test-Path 'infra/terraform/bootstrap/terraform.tfvars')) { @('project_name       = \"cloudtenants\"','aws_region         = \"us-east-1\"','state_bucket_name  = \"cloudtenants-terraform-state-lucascabral95\"','lock_table_name    = \"cloudtenants-terraform-locks\"','github_repository  = \"Lucascabral95/cloud-tenants\"','github_branch      = \"main\"') | Set-Content -Path 'infra/terraform/bootstrap/terraform.tfvars' -Encoding ascii }; Write-Host 'Terraform local files are ready.'"
+	powershell -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Test-Path 'infra/terraform/envs/dev/terraform.tfvars')) { Copy-Item 'infra/terraform/envs/dev/terraform.tfvars.example' 'infra/terraform/envs/dev/terraform.tfvars' }; if (-not (Test-Path 'infra/terraform/bootstrap/terraform.tfvars')) { $$accountId = aws sts get-caller-identity --query Account --output text 2>$$null; if ($$LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($$accountId)) { $$accountId = 'ACCOUNT_ID' }; @('project_name      = \"cloudtenants\"','aws_region        = \"us-east-1\"',\"state_bucket_name = \"\"cloudtenants-terraform-state-$$accountId\"\"\",'lock_table_name   = \"cloudtenants-terraform-locks\"','github_repository = \"Lucascabral95/cloud-tenants\"','github_branch     = \"main\"') | Set-Content -Path 'infra/terraform/bootstrap/terraform.tfvars' -Encoding ascii }; Write-Host 'Terraform local files are ready.'"
 
 aws-bootstrap-init: aws-setup-files tf-bootstrap-init
 
@@ -366,7 +367,11 @@ aws-plan: aws-setup-files deploy-plan
 aws-sync-dev-foundation: aws-setup-files
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/sync-aws-foundation-state.ps1 -TerraformDir $(TF_DIR)
 
+aws-sync-stripe-vars: aws-setup-files
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/sync-stripe-tfvars.ps1
+
 aws-apply: aws-setup-files
+	$(MAKE) aws-sync-stripe-vars
 	$(MAKE) tf-init
 	$(MAKE) tf-validate
 	$(MAKE) aws-sync-dev-foundation
@@ -422,6 +427,7 @@ clean-deps:
 
 test: go-test node-test contracts-test
 
+# IMPORTANTE!!!!
 # Destruir y construir toda la infraestructura desde cero
 aws-destroy: aws-setup-files
 	$(MAKE) tf-init

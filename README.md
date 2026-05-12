@@ -2,6 +2,12 @@
 
 CloudTenants is a production-style multi-tenant SaaS platform built as a microservices monorepo. The MVP focuses on tenant onboarding, plan limits, usage metering, billing workflows, auditability, contracts, and observability.
 
+Recent platform work tightened the AWS dev deployment path and the Stripe billing runtime:
+
+- Terraform-backed AWS deploys now bootstrap per-account state, preserve ECR repositories on destroy, and sync Stripe runtime secrets into service configuration before apply.
+- Billing supports hosted Stripe Checkout, Stripe Customer Portal, webhook-driven subscription updates, and ALB-derived success/cancel/portal URLs in deployed environments.
+- The ECS database migrator image now normalizes shell scripts for Linux execution, which removes the Windows line-ending failure mode during one-off migration tasks.
+
 ## Documentation
 
 - [Architecture](ARCHITECTURE.md)
@@ -34,10 +40,10 @@ flowchart LR
 ## MVP Services
 
 - `apps/web`: Next.js frontend, organized by product feature, with protected app routes, auth screens, reusable UI, TanStack Query, Zustand session state, and Zod validation.
-- `apps/gateway`: Go REST edge gateway for authentication, routing, rate limiting, metrics, and correlation IDs.
+- `apps/gateway`: Go REST edge gateway for authentication, routing, rate checks, monthly usage metering side effects, metrics, and correlation IDs.
 - `apps/auth-service`: NestJS identity, credentials, refresh sessions, tenant memberships, and RBAC.
 - `apps/tenant-service`: Go owner of tenant lifecycle and tenant status.
-- `apps/billing-service`: NestJS plans, subscriptions, invoices, payments, and plan change events.
+- `apps/billing-service`: NestJS plans, subscriptions, invoices, payments, Stripe checkout sessions, Stripe webhook processing, and plan change events.
 - `apps/usage-service`: Go usage counters, quotas, Redis-backed rate checks, and limit events.
 - `apps/project-service`: Go tenant-scoped projects with plan limit enforcement.
 - `apps/audit-service`: Go append-only audit log service.
@@ -56,7 +62,7 @@ Implemented routes:
 - `/dashboard`: composed tenant operations summary from project, usage and audit services.
 - `/projects`: operations hub with filters, table and board views, detail drawer, tasks, notes, members, archive and restore.
 - `/usage`: current tenant usage by metric.
-- `/billing`: plan upgrade workflow entry point.
+- `/billing`: plan summary, Stripe checkout entry point, portal entry point, and invoice history.
 - `/audit`: tenant audit log table.
 
 Authentication flow:
@@ -211,6 +217,7 @@ Terraform lives in `infra/terraform` and provisions the AWS runtime:
 Useful AWS commands:
 
 ```powershell
+make aws-sync-stripe-vars
 make tf-validate
 make deploy-plan
 make deploy-apply
@@ -219,6 +226,12 @@ make deploy-smoke
 ```
 
 Read `docs/runbooks/aws-deployment.md` before applying infrastructure.
+
+Stripe deploy note:
+
+- Local `.env` can keep localhost redirect URLs for frontend development.
+- `make aws-sync-stripe-vars` copies Stripe secrets and price IDs from `.env` into `infra/terraform/envs/dev/terraform.tfvars`, but intentionally leaves redirect URLs blank.
+- Terraform then derives deployed Stripe URLs from the ALB public base URL, so AWS does not inherit `localhost` success, cancel, or portal return URLs.
 
 If `http://localhost:3000/auth/login` returns `404` after frontend changes, rebuild and recreate only the web container:
 
