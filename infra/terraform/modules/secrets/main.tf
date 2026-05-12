@@ -162,10 +162,10 @@ locals {
   }
 
   payload_keys = {
-    gateway             = ["INTERNAL_API_TOKEN"]
-    "auth-service"      = ["AUTH_DATABASE_URL", "AUTH_JWT_SECRET"]
-    "tenant-service"    = ["TENANT_DATABASE_URL"]
-    "billing-service"   = [
+    gateway          = ["INTERNAL_API_TOKEN"]
+    "auth-service"   = ["AUTH_DATABASE_URL", "AUTH_JWT_SECRET"]
+    "tenant-service" = ["TENANT_DATABASE_URL"]
+    "billing-service" = [
       "BILLING_DATABASE_URL",
       "STRIPE_SECRET_KEY",
       "STRIPE_WEBHOOK_SECRET",
@@ -173,13 +173,26 @@ locals {
       "STRIPE_ENTERPRISE_PRICE_ID",
       "STRIPE_SUCCESS_URL",
       "STRIPE_CANCEL_URL",
-      "STRIPE_PORTAL_RETURN_URL"
+      "STRIPE_PORTAL_RETURN_URL",
     ]
     "usage-service"     = ["USAGE_DATABASE_URL"]
     "project-service"   = ["PROJECT_DATABASE_URL"]
     "audit-service"     = ["AUDIT_DATABASE_URL", "INTERNAL_API_TOKEN"]
     "saga-orchestrator" = ["ORCHESTRATOR_DATABASE_URL"]
-    "db-migrator"       = ["PGHOST", "PGPORT", "PGSSLMODE", "PGUSER", "PGPASSWORD", "AUTH_DB_PASSWORD", "TENANT_DB_PASSWORD", "BILLING_DB_PASSWORD", "USAGE_DB_PASSWORD", "PROJECT_DB_PASSWORD", "AUDIT_DB_PASSWORD", "SAGA_DB_PASSWORD"]
+    "db-migrator" = [
+      "PGHOST",
+      "PGPORT",
+      "PGSSLMODE",
+      "PGUSER",
+      "PGPASSWORD",
+      "AUTH_DB_PASSWORD",
+      "TENANT_DB_PASSWORD",
+      "BILLING_DB_PASSWORD",
+      "USAGE_DB_PASSWORD",
+      "PROJECT_DB_PASSWORD",
+      "AUDIT_DB_PASSWORD",
+      "SAGA_DB_PASSWORD",
+    ]
   }
 }
 
