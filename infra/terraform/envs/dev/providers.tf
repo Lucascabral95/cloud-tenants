@@ -13,7 +13,7 @@ terraform {
   }
 
   backend "s3" {
-    bucket         = "cloudtenants-terraform-state-lucascabral95"
+    bucket         = "cloudtenants-terraform-state-353661392954"
     key            = "cloudtenants/dev/terraform.tfstate"
     region         = "us-east-1"
     dynamodb_table = "cloudtenants-terraform-locks"

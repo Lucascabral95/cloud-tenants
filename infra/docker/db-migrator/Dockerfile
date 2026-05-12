@@ -11,6 +11,6 @@ COPY apps/project-service/migrations /app/migrations/project-service
 COPY apps/audit-service/migrations /app/migrations/audit-service
 COPY apps/saga-orchestrator/migrations /app/migrations/saga-orchestrator
 
-RUN chmod +x /app/migrate.sh
+RUN sed -i 's/\r$//' /app/migrate.sh && chmod +x /app/migrate.sh
 
 ENTRYPOINT ["/app/migrate.sh"]
