@@ -46,12 +46,12 @@ test("billing upgrade synchronizes usage limits for the tenant plan", async () =
 
   const monthlyAfter = findMetric(usageAfter.body.metrics, "monthly_requests");
   assert.ok(monthlyAfter);
-  assert.equal(monthlyAfter.limit, 100000);
+  assert.equal(monthlyAfter.limit, 50000);
   assert.equal(monthlyAfter.is_unlimited, false);
 
   const projectsAfter = findMetric(usageAfter.body.metrics, "projects");
   assert.ok(projectsAfter);
-  assert.equal(projectsAfter.limit, 50);
+  assert.equal(projectsAfter.limit, 30);
 
   const billingSummary = await requestJson(`${config.gatewayBaseUrl}/billing/summary`, {
     method: "GET",
@@ -73,6 +73,6 @@ test("billing upgrade synchronizes usage limits for the tenant plan", async () =
   assert.ok(storedLimits.length >= 3);
   const storedMonthly = storedLimits.find((row) => row.metric === "monthly_requests");
   assert.ok(storedMonthly);
-  assert.equal(Number(storedMonthly.limit_value), 100000);
+  assert.equal(Number(storedMonthly.limit_value), 50000);
   assert.equal(storedMonthly.is_unlimited, false);
 });

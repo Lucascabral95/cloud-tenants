@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { UnitOfWork } from "../../infrastructure/database/unit-of-work";
 import { DatabaseExecutor } from "../../infrastructure/database/database.types";
 import {
+  ActiveSubscriptionConflictError,
   IdempotencyConflictError,
   PlanNotFoundError,
   SubscriptionNotFoundError
@@ -312,10 +313,11 @@ export class BillingService {
         throw new Error(`plan '${normalizedPlanCode}' is not a paid self-service plan`);
       }
 
-      const subscription = await this.subscriptionsRepository.findCurrentByTenantId(command.tenantId, client);
-      if (!subscription) {
-        throw new SubscriptionNotFoundError("no active subscription was found for the tenant");
-      }
+      const subscription = await this.findOrCreateCheckoutBaseSubscription(
+        command.tenantId,
+        command.idempotencyKey,
+        client
+      );
       if (subscription.planCode === normalizedPlanCode && subscription.stripeSubscriptionId) {
         throw new Error(`tenant is already subscribed to plan '${normalizedPlanCode}'`);
       }
@@ -887,6 +889,84 @@ export class BillingService {
       limits,
       features
     };
+  }
+
+  private async findOrCreateCheckoutBaseSubscription(
+    tenantId: string,
+    correlationId: string,
+    executor: DatabaseExecutor
+  ): Promise<BillingSubscription> {
+    const existingSubscription = await this.subscriptionsRepository.findCurrentByTenantId(tenantId, executor);
+    if (existingSubscription) {
+      return existingSubscription;
+    }
+
+    const freePlan = await this.plansRepository.findActiveByCode("FREE", executor);
+    if (!freePlan) {
+      throw new PlanNotFoundError("plan 'FREE' was not found");
+    }
+
+    try {
+      const subscription = await this.subscriptionsRepository.createSubscription(
+        {
+          tenantId,
+          planCode: freePlan.code,
+          status: "ACTIVE",
+          billingCycle: billingCycleForPlan(freePlan),
+          currentPeriodEnd: endOfCurrentMonth()
+        },
+        executor
+      );
+
+      await this.publishSubscriptionCreated(tenantId, subscription.id, freePlan.code, correlationId, executor);
+      return subscription;
+    } catch (error) {
+      if (error instanceof ActiveSubscriptionConflictError) {
+        const concurrentSubscription = await this.subscriptionsRepository.findCurrentByTenantId(tenantId, executor);
+        if (concurrentSubscription) {
+          return concurrentSubscription;
+        }
+      }
+
+      throw error;
+    }
+  }
+
+  private async publishSubscriptionCreated(
+    tenantId: string,
+    subscriptionId: string,
+    planCode: string,
+    correlationId: string,
+    executor: DatabaseExecutor
+  ): Promise<void> {
+    await this.outboxRepository.appendBillingEvent(
+      {
+        tenantId,
+        type: "SUBSCRIPTION_CREATED",
+        payload: {
+          subscription_id: subscriptionId,
+          plan_code: planCode
+        },
+        correlationId,
+        traceId: null
+      },
+      executor
+    );
+
+    await this.outboxRepository.enqueue(
+      {
+        aggregateType: "SUBSCRIPTION",
+        aggregateId: subscriptionId,
+        eventType: "SubscriptionCreated",
+        schemaVersion: 1,
+        payload: {
+          subscription_id: subscriptionId,
+          tenant_id: tenantId,
+          plan_code: planCode
+        }
+      },
+      executor
+    );
   }
 }
 

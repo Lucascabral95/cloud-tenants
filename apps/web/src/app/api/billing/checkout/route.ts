@@ -5,11 +5,11 @@ import { createIdempotencyKey } from "@/shared/api/idempotency";
 import {
   authHeaders,
   gatewayErrorResponse,
-  gatewayFetch,
   getToken,
   jsonError,
   readJson,
 } from "../../_lib/gateway";
+import { sendCheckoutRequest } from "./checkout-request";
 
 const checkoutSchema = z.object({
   target_plan_code: z.enum(["PRO", "ENTERPRISE"]),
@@ -70,39 +70,4 @@ export async function POST(request: NextRequest) {
     });
     return jsonError(503, "GATEWAY_UNAVAILABLE", "Gateway is unavailable.");
   }
-}
-
-function isLocalFrontendRequest(request: NextRequest): boolean {
-  const hostname = request.nextUrl.hostname.toLowerCase();
-  return hostname === "localhost" || hostname === "127.0.0.1";
-}
-
-async function sendCheckoutRequest(
-  request: NextRequest,
-  requestInit: RequestInit,
-): Promise<Response> {
-  if (!isLocalFrontendRequest(request)) {
-    return gatewayFetch("/billing/checkout", requestInit);
-  }
-
-  try {
-    const localResponse = await fetch("http://localhost:8080/api/v1/billing/checkout", {
-      ...requestInit,
-      cache: "no-store",
-    });
-
-    if (localResponse.status !== 404) {
-      return localResponse;
-    }
-
-    console.warn(
-      "[billing.checkout] localhost gateway returned 404, retrying configured gateway",
-    );
-  } catch (error) {
-    console.warn("[billing.checkout] localhost gateway is unavailable, retrying configured gateway", {
-      error: error instanceof Error ? error.message : "unknown error",
-    });
-  }
-
-  return gatewayFetch("/billing/checkout", requestInit);
 }
