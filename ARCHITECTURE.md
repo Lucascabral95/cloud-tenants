@@ -72,6 +72,7 @@ Each service owns its PostgreSQL database. Direct cross-service database reads a
 ## Documentation Map
 
 - Detailed architecture: `docs/architecture/overview.md`
+- Visual architecture diagrams: `docs/architecture/visual-architecture.md`
 - Service catalog: `docs/architecture/service-catalog.md`
 - Data flows: `docs/architecture/data-flows.md`
 - Tenant isolation: `docs/architecture/tenant-isolation.md`

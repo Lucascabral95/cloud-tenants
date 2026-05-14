@@ -15,6 +15,12 @@ Recent platform work tightened the AWS dev deployment path and the Stripe billin
 - [Testing](TESTING.md)
 - [Contributing](CONTRIBUTING.md)
 - [Documentation index](docs/README.md)
+- [Product screenshots](docs/product-screenshots.md)
+- [Visual architecture diagrams](docs/architecture/visual-architecture.md)
+
+## Product Screenshots
+
+The current application screenshots are documented in [Product Screenshots](docs/product-screenshots.md). They cover the dashboard, projects, usage, billing, and Stripe Checkout flow.
 
 ## Architecture
 

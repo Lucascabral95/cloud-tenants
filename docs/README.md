@@ -17,6 +17,11 @@ This directory contains architecture, operations, and decision records for Cloud
 - `architecture/tenant-isolation.md`: tenant isolation rules.
 - `architecture/contracts.md`: REST, gRPC, and event contract rules.
 - `architecture/eventing-and-outbox.md`: RabbitMQ, outbox, inbox, retries, and idempotency.
+- `architecture/visual-architecture.md`: AWS infrastructure and observability diagrams.
+
+## Product Visuals
+
+- `product-screenshots.md`: annotated screenshots for the main CloudTenants application surfaces and Stripe Checkout flow.
 
 ## Security
 
