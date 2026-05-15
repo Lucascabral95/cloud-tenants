@@ -13,7 +13,7 @@ INFRA_SERVICES := postgres redis rabbitmq prometheus grafana loki tempo
 	dev dev-up dev-build-up dev-recreate-web dev-recreate-api dev-recreate-nest dev-refresh-api dev-down dev-restart dev-reset dev-ps dev-logs rabbitmq-reset docker-config docker-build docker-build-web docker-build-web-no-cache docker-build-api docker-build-api-no-cache docker-build-nest docker-build-nest-no-cache docker-build-no-cache infra-up infra-down \
 	go-test go-race go-build contracts-test integration-test e2e-test smoke-test test-integration test-e2e test-smoke gateway-run tenant-run usage-run project-run audit-run \
 	node-test node-lint node-build web-dev auth-dev billing-dev saga-dev \
-	proto-lint proto-generate proto-generate-ts db-migrate db-migrate-auth db-migrate-tenant db-migrate-billing db-migrate-usage db-migrate-project db-migrate-audit db-migrate-saga db-migrate-notification \
+	proto-lint proto-generate proto-generate-ts gateway-swagger gateway-swagger-check db-migrate db-migrate-auth db-migrate-tenant db-migrate-billing db-migrate-usage db-migrate-project db-migrate-audit db-migrate-saga db-migrate-notification \
 	tf-fmt tf-bootstrap-init tf-bootstrap-plan tf-bootstrap-apply tf-init tf-validate deploy-plan deploy-apply deploy-destroy deploy-push-images deploy-migrate deploy-smoke docker-build-db-migrator \
 	aws-first-time-setup aws-plan aws-apply aws-apply-ecr aws-create-from-zero aws-deploy aws-destroy aws-detach-ecr-state aws-force-unlock aws-sync-dev-foundation aws-sync-stripe-vars aws-setup-files aws-bootstrap-init aws-bootstrap-plan aws-bootstrap-apply aws-import-github-oidc aws-print-github-role aws-infra-init aws-infra-validate aws-deploy-plan aws-deploy-apply aws-push-images aws-run-migrations aws-redeploy-services aws-smoke-test aws-print-urls
 
@@ -75,6 +75,7 @@ help:
 	@echo "  make proto-lint        Lint protobuf contracts with Buf"
 	@echo "  make proto-generate    Generate Go protobuf clients"
 	@echo "  make proto-generate-ts Generate TypeScript protobuf clients"
+	@echo "  make gateway-swagger   Generate Swagger docs for the Go API Gateway"
 	@echo "  make db-migrate        Run database migrations for all services"
 	@echo "  make db-migrate-auth   Run Auth service migrations"
 	@echo "  make db-migrate-tenant Run Tenant service migrations"
@@ -277,6 +278,12 @@ proto-generate:
 
 proto-generate-ts:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/proto/generate-ts.ps1
+
+gateway-swagger:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/generate-gateway-swagger.ps1
+
+gateway-swagger-check:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/generate-gateway-swagger.ps1 -Check
 
 db-migrate:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1

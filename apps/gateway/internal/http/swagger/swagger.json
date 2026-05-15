@@ -1,0 +1,2089 @@
+{
+    "schemes": [
+        "http",
+        "https"
+    ],
+    "swagger": "2.0",
+    "info": {
+        "description": "Public REST API exposed by the CloudTenants API Gateway.",
+        "title": "CloudTenants Gateway API",
+        "contact": {},
+        "version": "0.1.0"
+    },
+    "basePath": "/api/v1",
+    "paths": {
+        "/audit/facets": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Audit"
+                ],
+                "summary": "List audit query facets",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Start timestamp",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End timestamp",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.AuditFacetsResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/logs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Audit"
+                ],
+                "summary": "List tenant audit logs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Audit action",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Entity type",
+                        "name": "entity_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Entity ID",
+                        "name": "entity_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Actor user ID",
+                        "name": "actor_user_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Correlation ID",
+                        "name": "correlation_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Start timestamp",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End timestamp",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Pagination cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.AuditLogListResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/login": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Authenticate a user",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Correlation ID",
+                        "name": "X-Correlation-Id",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Login payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.LoginRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.AuthSessionResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/logout": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Revoke the current refresh session",
+                "responses": {
+                    "204": {
+                        "description": "Session revoked"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/onboarding-status/{saga_id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Read tenant onboarding workflow status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Saga ID",
+                        "name": "saga_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.OnboardingStatusResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/refresh": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Rotate refresh token and issue a new access token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Correlation ID",
+                        "name": "X-Correlation-Id",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.RefreshSessionResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/register-company": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Start tenant onboarding for a new company",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Idempotency key",
+                        "name": "Idempotency-Key",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Correlation ID",
+                        "name": "X-Correlation-Id",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Company registration payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.RegisterCompanyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.SagaAcceptedResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/billing/checkout": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Billing"
+                ],
+                "summary": "Create a Stripe Checkout session",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Idempotency key",
+                        "name": "Idempotency-Key",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Checkout payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.CheckoutRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.CheckoutResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/billing/invoices": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Billing"
+                ],
+                "summary": "List tenant billing invoices",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.InvoiceListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/billing/plans": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Billing"
+                ],
+                "summary": "List available billing plans",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.BillingPlanListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/billing/portal": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Billing"
+                ],
+                "summary": "Create a Stripe Customer Portal session",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.PortalResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/billing/stripe/webhook": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Billing"
+                ],
+                "summary": "Receive Stripe billing webhooks",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Stripe webhook signature",
+                        "name": "Stripe-Signature",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.StripeWebhookResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/billing/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Billing"
+                ],
+                "summary": "Read billing subscription summary",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.BillingSummaryResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/billing/upgrade": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Billing"
+                ],
+                "summary": "Directly upgrade tenant billing plan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Idempotency key",
+                        "name": "Idempotency-Key",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Plan upgrade payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.UpgradeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.UpgradeResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/dashboard/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Return tenant operations dashboard summary",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.DashboardSummaryResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/me": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Return the current authenticated identity",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.IdentityResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/projects": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "List tenant projects",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Project priority",
+                        "name": "priority",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Project label",
+                        "name": "label",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Pagination cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ProjectListResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Create a tenant project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Idempotency key",
+                        "name": "Idempotency-Key",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Project creation payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.CreateProjectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.Project"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/projects/labels": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "List project labels",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ProjectLabelListResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Create a project label",
+                "parameters": [
+                    {
+                        "description": "Project label payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ProjectLabelRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ProjectLabel"
+                        }
+                    }
+                }
+            }
+        },
+        "/projects/{project_id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Read a project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.Project"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Update a project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Project update payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.UpdateProjectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.Project"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/projects/{project_id}/archive": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Archive a project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.Project"
+                        }
+                    }
+                }
+            }
+        },
+        "/projects/{project_id}/members": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Assign a project member",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Project member payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ProjectMemberRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.Project"
+                        }
+                    }
+                }
+            }
+        },
+        "/projects/{project_id}/notes": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Add a project note",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Project note payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ProjectNoteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.Project"
+                        }
+                    }
+                }
+            }
+        },
+        "/projects/{project_id}/restore": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Restore an archived project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.Project"
+                        }
+                    }
+                }
+            }
+        },
+        "/projects/{project_id}/tasks": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Create or update a project task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Project task payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.ProjectTaskRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.Project"
+                        }
+                    }
+                }
+            }
+        },
+        "/usage/current": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Usage"
+                ],
+                "summary": "Read current tenant usage and plan limits",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.UsageSummaryResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/usage/events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Usage"
+                ],
+                "summary": "List usage events",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pagination cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpserver.UsageEventListResponse"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "httpserver.AuditFacetsResponse": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "PROJECT_CREATED",
+                        "PROJECT_UPDATED"
+                    ]
+                },
+                "actors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.SwaggerUser"
+                    }
+                },
+                "entity_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "project",
+                        "billing"
+                    ]
+                }
+            }
+        },
+        "httpserver.AuditLog": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "example": "PROJECT_CREATED"
+                },
+                "actor_user_id": {
+                    "type": "string",
+                    "example": "usr_123"
+                },
+                "correlation_id": {
+                    "type": "string",
+                    "example": "corr_123"
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-05-15T12:00:00Z"
+                },
+                "entity_id": {
+                    "type": "string",
+                    "example": "project_123"
+                },
+                "entity_type": {
+                    "type": "string",
+                    "example": "project"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "audit_123"
+                },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "tenant_id": {
+                    "type": "string",
+                    "example": "tenant_123"
+                },
+                "trace_id": {
+                    "type": "string",
+                    "example": "trace_123"
+                }
+            }
+        },
+        "httpserver.AuditLogListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.AuditLog"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string",
+                    "example": "cursor_123"
+                }
+            }
+        },
+        "httpserver.AuthSessionResponse": {
+            "type": "object",
+            "properties": {
+                "access_token": {
+                    "type": "string",
+                    "example": "eyJhbGciOi..."
+                },
+                "expires_in": {
+                    "type": "integer",
+                    "example": 900
+                },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "OWNER"
+                    ]
+                },
+                "tenant": {
+                    "$ref": "#/definitions/httpserver.SwaggerTenant"
+                },
+                "user": {
+                    "$ref": "#/definitions/httpserver.SwaggerUser"
+                }
+            }
+        },
+        "httpserver.BillingPlan": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "PRO"
+                },
+                "currency": {
+                    "type": "string",
+                    "example": "USD"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Growth plan for scaling product teams."
+                },
+                "features": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "interval": {
+                    "type": "string",
+                    "example": "MONTHLY"
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.UsageMetric"
+                    }
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Pro"
+                },
+                "price_cents": {
+                    "type": "integer",
+                    "example": 2000
+                }
+            }
+        },
+        "httpserver.BillingPlanListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.BillingPlan"
+                    }
+                }
+            }
+        },
+        "httpserver.BillingSummaryResponse": {
+            "type": "object",
+            "properties": {
+                "features": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "plan_limits": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.UsageMetric"
+                    }
+                },
+                "subscription": {
+                    "$ref": "#/definitions/httpserver.Subscription"
+                },
+                "tenant_id": {
+                    "type": "string",
+                    "example": "tenant_123"
+                }
+            }
+        },
+        "httpserver.CheckoutRequest": {
+            "type": "object",
+            "properties": {
+                "target_plan_code": {
+                    "type": "string",
+                    "example": "PRO"
+                }
+            }
+        },
+        "httpserver.CheckoutResponse": {
+            "type": "object",
+            "properties": {
+                "checkoutSessionId": {
+                    "type": "string",
+                    "example": "cs_test_123"
+                },
+                "checkoutUrl": {
+                    "type": "string",
+                    "example": "https://checkout.stripe.com/c/pay/cs_test_123"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "CHECKOUT_REQUIRED"
+                },
+                "targetPlanCode": {
+                    "type": "string",
+                    "example": "PRO"
+                }
+            }
+        },
+        "httpserver.CreateProjectRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Tenant-facing customer portal"
+                },
+                "due_date": {
+                    "type": "string",
+                    "example": "2026-05-31"
+                },
+                "labels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "api",
+                        "onboarding"
+                    ]
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Customer portal"
+                },
+                "priority": {
+                    "type": "string",
+                    "example": "MEDIUM"
+                }
+            }
+        },
+        "httpserver.DashboardAlert": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "USAGE_THRESHOLD"
+                },
+                "count": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "message": {
+                    "type": "string",
+                    "example": "A usage metric is above 80 percent."
+                },
+                "metric": {
+                    "type": "string",
+                    "example": "monthly_requests"
+                },
+                "severity": {
+                    "type": "string",
+                    "example": "WARNING"
+                }
+            }
+        },
+        "httpserver.DashboardSummaryResponse": {
+            "type": "object",
+            "properties": {
+                "alerts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.DashboardAlert"
+                    }
+                },
+                "audit_logs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.AuditLog"
+                    }
+                },
+                "project_stats": {
+                    "$ref": "#/definitions/httpserver.ProjectStats"
+                },
+                "recent_projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.Project"
+                    }
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tenant": {
+                    "$ref": "#/definitions/httpserver.SwaggerTenant"
+                },
+                "usage": {
+                    "$ref": "#/definitions/httpserver.UsageSummaryResponse"
+                },
+                "user": {
+                    "$ref": "#/definitions/httpserver.SwaggerUser"
+                }
+            }
+        },
+        "httpserver.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "VALIDATION_ERROR"
+                },
+                "correlation_id": {
+                    "type": "string",
+                    "example": "corr_123"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Request body is invalid."
+                }
+            }
+        },
+        "httpserver.IdentityResponse": {
+            "type": "object",
+            "properties": {
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "OWNER"
+                    ]
+                },
+                "tenant": {
+                    "$ref": "#/definitions/httpserver.SwaggerTenant"
+                },
+                "user": {
+                    "$ref": "#/definitions/httpserver.SwaggerUser"
+                }
+            }
+        },
+        "httpserver.Invoice": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string",
+                    "example": "USD"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "inv_123"
+                },
+                "issued_at": {
+                    "type": "string",
+                    "example": "2026-05-15T12:00:00Z"
+                },
+                "provider_invoice_id": {
+                    "type": "string",
+                    "example": "in_123"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "PAID"
+                },
+                "subtotal_cents": {
+                    "type": "integer",
+                    "example": 2000
+                },
+                "tax_cents": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "total_cents": {
+                    "type": "integer",
+                    "example": 2000
+                }
+            }
+        },
+        "httpserver.InvoiceListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.Invoice"
+                    }
+                }
+            }
+        },
+        "httpserver.LoginRequest": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "owner@acme-ops.test"
+                },
+                "password": {
+                    "type": "string",
+                    "example": "CloudTenants1!"
+                },
+                "tenant_slug": {
+                    "type": "string",
+                    "example": "acme-ops"
+                }
+            }
+        },
+        "httpserver.OnboardingStatusResponse": {
+            "type": "object",
+            "properties": {
+                "correlation_id": {
+                    "type": "string",
+                    "example": "corr_123"
+                },
+                "saga_id": {
+                    "type": "string",
+                    "example": "saga_123"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "COMPLETED"
+                }
+            }
+        },
+        "httpserver.PortalResponse": {
+            "type": "object",
+            "properties": {
+                "portalUrl": {
+                    "type": "string",
+                    "example": "https://billing.stripe.com/p/session/test_123"
+                }
+            }
+        },
+        "httpserver.Project": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-05-15T12:00:00Z"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Tenant-facing customer portal"
+                },
+                "due_date": {
+                    "type": "string",
+                    "example": "2026-05-31"
+                },
+                "health": {
+                    "type": "string",
+                    "example": "ON_TRACK"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "project_123"
+                },
+                "labels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "api",
+                        "onboarding"
+                    ]
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Customer portal"
+                },
+                "priority": {
+                    "type": "string",
+                    "example": "MEDIUM"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ACTIVE"
+                },
+                "tenant_id": {
+                    "type": "string",
+                    "example": "tenant_123"
+                },
+                "updated_at": {
+                    "type": "string",
+                    "example": "2026-05-15T12:00:00Z"
+                }
+            }
+        },
+        "httpserver.ProjectLabel": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string",
+                    "example": "#f59e0b"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "label_123"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "risk"
+                }
+            }
+        },
+        "httpserver.ProjectLabelListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.ProjectLabel"
+                    }
+                }
+            }
+        },
+        "httpserver.ProjectLabelRequest": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string",
+                    "example": "#f59e0b"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "risk"
+                }
+            }
+        },
+        "httpserver.ProjectListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.Project"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string",
+                    "example": "cursor_123"
+                }
+            }
+        },
+        "httpserver.ProjectMemberRequest": {
+            "type": "object",
+            "properties": {
+                "role": {
+                    "type": "string",
+                    "example": "MEMBER"
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "usr_123"
+                }
+            }
+        },
+        "httpserver.ProjectNoteRequest": {
+            "type": "object",
+            "properties": {
+                "body": {
+                    "type": "string",
+                    "example": "Waiting for Stripe webhook confirmation."
+                }
+            }
+        },
+        "httpserver.ProjectStats": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "archived": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "at_risk": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "blocked": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "completed": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "overdue": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "httpserver.ProjectTaskRequest": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "example": "OPEN"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Confirm onboarding flow"
+                }
+            }
+        },
+        "httpserver.RefreshSessionResponse": {
+            "type": "object",
+            "properties": {
+                "access_token": {
+                    "type": "string",
+                    "example": "eyJhbGciOi..."
+                },
+                "expires_in": {
+                    "type": "integer",
+                    "example": 900
+                }
+            }
+        },
+        "httpserver.RegisterCompanyRequest": {
+            "type": "object",
+            "properties": {
+                "company_name": {
+                    "type": "string",
+                    "example": "Acme Operations"
+                },
+                "email": {
+                    "type": "string",
+                    "example": "owner@acme-ops.test"
+                },
+                "full_name": {
+                    "type": "string",
+                    "example": "Lucas Cabral"
+                },
+                "password": {
+                    "type": "string",
+                    "example": "CloudTenants1!"
+                },
+                "plan_code": {
+                    "type": "string",
+                    "example": "FREE"
+                }
+            }
+        },
+        "httpserver.SagaAcceptedResponse": {
+            "type": "object",
+            "properties": {
+                "correlation_id": {
+                    "type": "string",
+                    "example": "corr_123"
+                },
+                "saga_id": {
+                    "type": "string",
+                    "example": "saga_123"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ACCEPTED"
+                }
+            }
+        },
+        "httpserver.StripeWebhookResponse": {
+            "type": "object",
+            "properties": {
+                "planChanged": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "planCode": {
+                    "type": "string",
+                    "example": "PRO"
+                },
+                "received": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "tenantId": {
+                    "type": "string",
+                    "example": "tenant_123"
+                },
+                "usageSynced": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
+        "httpserver.Subscription": {
+            "type": "object",
+            "properties": {
+                "billing_cycle": {
+                    "type": "string",
+                    "example": "MONTHLY"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "sub_123"
+                },
+                "plan_code": {
+                    "type": "string",
+                    "example": "FREE"
+                },
+                "renews_at": {
+                    "type": "string",
+                    "example": "2026-05-31T23:59:59Z"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ACTIVE"
+                }
+            }
+        },
+        "httpserver.SwaggerTenant": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "tenant_123"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Acme Operations"
+                },
+                "slug": {
+                    "type": "string",
+                    "example": "acme-ops"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ACTIVE"
+                }
+            }
+        },
+        "httpserver.SwaggerUser": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "owner@acme-ops.test"
+                },
+                "full_name": {
+                    "type": "string",
+                    "example": "Lucas Cabral"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "usr_123"
+                }
+            }
+        },
+        "httpserver.UpdateProjectRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Updated operational context"
+                },
+                "due_date": {
+                    "type": "string",
+                    "example": "2026-06-15"
+                },
+                "health": {
+                    "type": "string",
+                    "example": "AT_RISK"
+                },
+                "labels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "api",
+                        "risk"
+                    ]
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Customer portal"
+                },
+                "priority": {
+                    "type": "string",
+                    "example": "URGENT"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ACTIVE"
+                }
+            }
+        },
+        "httpserver.UpgradeRequest": {
+            "type": "object",
+            "properties": {
+                "target_plan_code": {
+                    "type": "string",
+                    "example": "PRO"
+                }
+            }
+        },
+        "httpserver.UpgradeResponse": {
+            "type": "object",
+            "properties": {
+                "newPlanCode": {
+                    "type": "string",
+                    "example": "PRO"
+                },
+                "previousPlanCode": {
+                    "type": "string",
+                    "example": "FREE"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ACTIVE"
+                },
+                "subscription_id": {
+                    "type": "string",
+                    "example": "sub_123"
+                }
+            }
+        },
+        "httpserver.UsageEvent": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-05-15T12:00:00Z"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "usage_evt_123"
+                },
+                "metric": {
+                    "type": "string",
+                    "example": "monthly_requests"
+                },
+                "source": {
+                    "type": "string",
+                    "example": "GET /api/v1/projects"
+                },
+                "source_id": {
+                    "type": "string",
+                    "example": "corr_123"
+                },
+                "tenant_id": {
+                    "type": "string",
+                    "example": "tenant_123"
+                }
+            }
+        },
+        "httpserver.UsageEventListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.UsageEvent"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string",
+                    "example": "cursor_123"
+                }
+            }
+        },
+        "httpserver.UsageMetric": {
+            "type": "object",
+            "properties": {
+                "current_usage": {
+                    "type": "integer",
+                    "example": 115
+                },
+                "is_unlimited": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "limit": {
+                    "type": "integer",
+                    "example": 1000
+                },
+                "metric": {
+                    "type": "string",
+                    "example": "monthly_requests"
+                }
+            }
+        },
+        "httpserver.UsageSummaryResponse": {
+            "type": "object",
+            "properties": {
+                "metrics": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/httpserver.UsageMetric"
+                    }
+                },
+                "period": {
+                    "type": "string",
+                    "example": "2026-05"
+                },
+                "reset_at": {
+                    "type": "string",
+                    "example": "2026-05-31T23:59:59Z"
+                },
+                "tenant_id": {
+                    "type": "string",
+                    "example": "tenant_123"
+                }
+            }
+        }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
+    }
+}

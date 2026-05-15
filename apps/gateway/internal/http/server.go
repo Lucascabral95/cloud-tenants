@@ -13,8 +13,10 @@ import (
 	"time"
 
 	"github.com/lucas/cloud-tenants/apps/gateway/internal/config"
+	_ "github.com/lucas/cloud-tenants/apps/gateway/internal/http/swagger"
 	"github.com/lucas/cloud-tenants/apps/gateway/internal/middleware"
 	"github.com/lucas/cloud-tenants/apps/gateway/internal/observability"
+	httpSwagger "github.com/swaggo/http-swagger/v2"
 )
 
 type Server struct {
@@ -26,6 +28,12 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 	mux := stdhttp.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler)
 	mux.Handle("GET /metrics", observability.MetricsHandler(cfg.ServiceName))
+	mux.HandleFunc("GET /docs", swaggerDocsRedirectHandler)
+	mux.HandleFunc("GET /docs/", httpSwagger.Handler(
+		httpSwagger.URL("/docs/doc.json"),
+		httpSwagger.DocExpansion("none"),
+		httpSwagger.PersistAuthorization(true),
+	))
 
 	authProxy := newAuthProxy(cfg.AuthHTTPURL, cfg.InternalAPIToken)
 	billingProxy := newServiceProxy(cfg.BillingHTTPURL, "billing-service", cfg.InternalAPIToken)
@@ -99,6 +107,10 @@ func healthHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		"service":        "gateway",
 		"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
 	})
+}
+
+func swaggerDocsRedirectHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+	stdhttp.Redirect(w, r, "/docs/", stdhttp.StatusPermanentRedirect)
 }
 
 func notImplementedHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
