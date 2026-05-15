@@ -210,6 +210,14 @@ make dev-recreate-nest         # Recreate Auth, Billing and Saga containers
 make rabbitmq-reset            # Remove only RabbitMQ container and local volume
 ```
 
+Docker update flow:
+
+- If you changed the full stack or want the simplest full rebuild, run `make dev-build-up`.
+- If you changed only `gateway`, `project-service`, `usage-service`, or `audit-service`, run `make dev-refresh-api`.
+- If you changed only `auth-service`, `billing-service`, or `saga-orchestrator`, run `make docker-build-nest` and then `make dev-recreate-nest`.
+- If you changed only the Next.js frontend, run `make docker-build-web` and then `make dev-recreate-web`.
+- If you only need to recreate containers without rebuilding images, use `make dev-recreate-api`, `make dev-recreate-nest`, or `make dev-recreate-web`.
+
 ## AWS Infrastructure
 
 Terraform lives in `infra/terraform` and provisions the AWS runtime:

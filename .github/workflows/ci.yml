@@ -22,6 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.3"
+          cache-dependency-path: apps/gateway/go.sum
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -31,6 +35,9 @@ jobs:
       - name: Validate contracts
         shell: pwsh
         run: ./scripts/ci/test-contracts.ps1
+      - name: Check generated Gateway Swagger
+        shell: pwsh
+        run: make gateway-swagger-check
 
   go-unit:
     name: Go unit tests

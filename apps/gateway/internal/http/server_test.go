@@ -2,13 +2,78 @@ package httpserver
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"testing"
+
+	"github.com/lucas/cloud-tenants/apps/gateway/internal/config"
 )
+
+func TestNewServerRegistersSwaggerDocumentationRoutes(t *testing.T) {
+	server := NewServer(config.Config{ServiceName: "gateway"}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	request := httptest.NewRequest(http.MethodGet, "/docs/doc.json", nil)
+	recorder := httptest.NewRecorder()
+
+	server.httpServer.Handler.ServeHTTP(recorder, request)
+
+	response := recorder.Result()
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", response.StatusCode)
+	}
+	if contentType := response.Header.Get("Content-Type"); contentType != "application/json; charset=utf-8" {
+		t.Fatalf("unexpected content type %q", contentType)
+	}
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatalf("failed to read response body: %v", err)
+	}
+
+	var swaggerDocument map[string]any
+	if err := json.Unmarshal(body, &swaggerDocument); err != nil {
+		t.Fatalf("expected generated Swagger document to be valid JSON: %v", err)
+	}
+	info, ok := swaggerDocument["info"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected generated Swagger document to include info")
+	}
+	if title := info["title"]; title != "CloudTenants Gateway API" {
+		t.Fatalf("expected generated Swagger title, got %#v", title)
+	}
+}
+
+func TestSwaggerDocumentationUIIsServed(t *testing.T) {
+	server := NewServer(config.Config{ServiceName: "gateway"}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	request := httptest.NewRequest(http.MethodGet, "/docs/index.html", nil)
+	recorder := httptest.NewRecorder()
+
+	server.httpServer.Handler.ServeHTTP(recorder, request)
+
+	response := recorder.Result()
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", response.StatusCode)
+	}
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatalf("failed to read response body: %v", err)
+	}
+	if !bytes.Contains(body, []byte("doc.json")) {
+		t.Fatalf("expected Swagger UI to load the generated Swagger endpoint")
+	}
+	if !bytes.Contains(body, []byte("SwaggerUIBundle")) {
+		t.Fatalf("expected Swagger UI assets to be referenced")
+	}
+}
 
 func TestRequireAuditReadAccessAllowsPrivilegedRoles(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/audit/logs", nil)

@@ -1,0 +1,1372 @@
+basePath: /api/v1
+definitions:
+  httpserver.AuditFacetsResponse:
+    properties:
+      actions:
+        example:
+        - PROJECT_CREATED
+        - PROJECT_UPDATED
+        items:
+          type: string
+        type: array
+      actors:
+        items:
+          $ref: '#/definitions/httpserver.SwaggerUser'
+        type: array
+      entity_types:
+        example:
+        - project
+        - billing
+        items:
+          type: string
+        type: array
+    type: object
+  httpserver.AuditLog:
+    properties:
+      action:
+        example: PROJECT_CREATED
+        type: string
+      actor_user_id:
+        example: usr_123
+        type: string
+      correlation_id:
+        example: corr_123
+        type: string
+      created_at:
+        example: "2026-05-15T12:00:00Z"
+        type: string
+      entity_id:
+        example: project_123
+        type: string
+      entity_type:
+        example: project
+        type: string
+      id:
+        example: audit_123
+        type: string
+      metadata:
+        additionalProperties: {}
+        type: object
+      tenant_id:
+        example: tenant_123
+        type: string
+      trace_id:
+        example: trace_123
+        type: string
+    type: object
+  httpserver.AuditLogListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/httpserver.AuditLog'
+        type: array
+      next_cursor:
+        example: cursor_123
+        type: string
+    type: object
+  httpserver.AuthSessionResponse:
+    properties:
+      access_token:
+        example: eyJhbGciOi...
+        type: string
+      expires_in:
+        example: 900
+        type: integer
+      metadata:
+        additionalProperties: {}
+        type: object
+      roles:
+        example:
+        - OWNER
+        items:
+          type: string
+        type: array
+      tenant:
+        $ref: '#/definitions/httpserver.SwaggerTenant'
+      user:
+        $ref: '#/definitions/httpserver.SwaggerUser'
+    type: object
+  httpserver.BillingPlan:
+    properties:
+      code:
+        example: PRO
+        type: string
+      currency:
+        example: USD
+        type: string
+      description:
+        example: Growth plan for scaling product teams.
+        type: string
+      features:
+        additionalProperties: {}
+        type: object
+      interval:
+        example: MONTHLY
+        type: string
+      limits:
+        items:
+          $ref: '#/definitions/httpserver.UsageMetric'
+        type: array
+      name:
+        example: Pro
+        type: string
+      price_cents:
+        example: 2000
+        type: integer
+    type: object
+  httpserver.BillingPlanListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/httpserver.BillingPlan'
+        type: array
+    type: object
+  httpserver.BillingSummaryResponse:
+    properties:
+      features:
+        additionalProperties: {}
+        type: object
+      plan_limits:
+        items:
+          $ref: '#/definitions/httpserver.UsageMetric'
+        type: array
+      subscription:
+        $ref: '#/definitions/httpserver.Subscription'
+      tenant_id:
+        example: tenant_123
+        type: string
+    type: object
+  httpserver.CheckoutRequest:
+    properties:
+      target_plan_code:
+        example: PRO
+        type: string
+    type: object
+  httpserver.CheckoutResponse:
+    properties:
+      checkoutSessionId:
+        example: cs_test_123
+        type: string
+      checkoutUrl:
+        example: https://checkout.stripe.com/c/pay/cs_test_123
+        type: string
+      status:
+        example: CHECKOUT_REQUIRED
+        type: string
+      targetPlanCode:
+        example: PRO
+        type: string
+    type: object
+  httpserver.CreateProjectRequest:
+    properties:
+      description:
+        example: Tenant-facing customer portal
+        type: string
+      due_date:
+        example: "2026-05-31"
+        type: string
+      labels:
+        example:
+        - api
+        - onboarding
+        items:
+          type: string
+        type: array
+      name:
+        example: Customer portal
+        type: string
+      priority:
+        example: MEDIUM
+        type: string
+    type: object
+  httpserver.DashboardAlert:
+    properties:
+      code:
+        example: USAGE_THRESHOLD
+        type: string
+      count:
+        example: 1
+        type: integer
+      message:
+        example: A usage metric is above 80 percent.
+        type: string
+      metric:
+        example: monthly_requests
+        type: string
+      severity:
+        example: WARNING
+        type: string
+    type: object
+  httpserver.DashboardSummaryResponse:
+    properties:
+      alerts:
+        items:
+          $ref: '#/definitions/httpserver.DashboardAlert'
+        type: array
+      audit_logs:
+        items:
+          $ref: '#/definitions/httpserver.AuditLog'
+        type: array
+      project_stats:
+        $ref: '#/definitions/httpserver.ProjectStats'
+      recent_projects:
+        items:
+          $ref: '#/definitions/httpserver.Project'
+        type: array
+      roles:
+        items:
+          type: string
+        type: array
+      tenant:
+        $ref: '#/definitions/httpserver.SwaggerTenant'
+      usage:
+        $ref: '#/definitions/httpserver.UsageSummaryResponse'
+      user:
+        $ref: '#/definitions/httpserver.SwaggerUser'
+    type: object
+  httpserver.ErrorResponse:
+    properties:
+      code:
+        example: VALIDATION_ERROR
+        type: string
+      correlation_id:
+        example: corr_123
+        type: string
+      message:
+        example: Request body is invalid.
+        type: string
+    type: object
+  httpserver.IdentityResponse:
+    properties:
+      roles:
+        example:
+        - OWNER
+        items:
+          type: string
+        type: array
+      tenant:
+        $ref: '#/definitions/httpserver.SwaggerTenant'
+      user:
+        $ref: '#/definitions/httpserver.SwaggerUser'
+    type: object
+  httpserver.Invoice:
+    properties:
+      currency:
+        example: USD
+        type: string
+      id:
+        example: inv_123
+        type: string
+      issued_at:
+        example: "2026-05-15T12:00:00Z"
+        type: string
+      provider_invoice_id:
+        example: in_123
+        type: string
+      status:
+        example: PAID
+        type: string
+      subtotal_cents:
+        example: 2000
+        type: integer
+      tax_cents:
+        example: 0
+        type: integer
+      total_cents:
+        example: 2000
+        type: integer
+    type: object
+  httpserver.InvoiceListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/httpserver.Invoice'
+        type: array
+    type: object
+  httpserver.LoginRequest:
+    properties:
+      email:
+        example: owner@acme-ops.test
+        type: string
+      password:
+        example: CloudTenants1!
+        type: string
+      tenant_slug:
+        example: acme-ops
+        type: string
+    type: object
+  httpserver.OnboardingStatusResponse:
+    properties:
+      correlation_id:
+        example: corr_123
+        type: string
+      saga_id:
+        example: saga_123
+        type: string
+      status:
+        example: COMPLETED
+        type: string
+    type: object
+  httpserver.PortalResponse:
+    properties:
+      portalUrl:
+        example: https://billing.stripe.com/p/session/test_123
+        type: string
+    type: object
+  httpserver.Project:
+    properties:
+      created_at:
+        example: "2026-05-15T12:00:00Z"
+        type: string
+      description:
+        example: Tenant-facing customer portal
+        type: string
+      due_date:
+        example: "2026-05-31"
+        type: string
+      health:
+        example: ON_TRACK
+        type: string
+      id:
+        example: project_123
+        type: string
+      labels:
+        example:
+        - api
+        - onboarding
+        items:
+          type: string
+        type: array
+      name:
+        example: Customer portal
+        type: string
+      priority:
+        example: MEDIUM
+        type: string
+      status:
+        example: ACTIVE
+        type: string
+      tenant_id:
+        example: tenant_123
+        type: string
+      updated_at:
+        example: "2026-05-15T12:00:00Z"
+        type: string
+    type: object
+  httpserver.ProjectLabel:
+    properties:
+      color:
+        example: '#f59e0b'
+        type: string
+      id:
+        example: label_123
+        type: string
+      name:
+        example: risk
+        type: string
+    type: object
+  httpserver.ProjectLabelListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/httpserver.ProjectLabel'
+        type: array
+    type: object
+  httpserver.ProjectLabelRequest:
+    properties:
+      color:
+        example: '#f59e0b'
+        type: string
+      name:
+        example: risk
+        type: string
+    type: object
+  httpserver.ProjectListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/httpserver.Project'
+        type: array
+      next_cursor:
+        example: cursor_123
+        type: string
+    type: object
+  httpserver.ProjectMemberRequest:
+    properties:
+      role:
+        example: MEMBER
+        type: string
+      user_id:
+        example: usr_123
+        type: string
+    type: object
+  httpserver.ProjectNoteRequest:
+    properties:
+      body:
+        example: Waiting for Stripe webhook confirmation.
+        type: string
+    type: object
+  httpserver.ProjectStats:
+    properties:
+      active:
+        example: 3
+        type: integer
+      archived:
+        example: 0
+        type: integer
+      at_risk:
+        example: 0
+        type: integer
+      blocked:
+        example: 0
+        type: integer
+      completed:
+        example: 0
+        type: integer
+      overdue:
+        example: 0
+        type: integer
+      total:
+        example: 3
+        type: integer
+    type: object
+  httpserver.ProjectTaskRequest:
+    properties:
+      status:
+        example: OPEN
+        type: string
+      title:
+        example: Confirm onboarding flow
+        type: string
+    type: object
+  httpserver.RefreshSessionResponse:
+    properties:
+      access_token:
+        example: eyJhbGciOi...
+        type: string
+      expires_in:
+        example: 900
+        type: integer
+    type: object
+  httpserver.RegisterCompanyRequest:
+    properties:
+      company_name:
+        example: Acme Operations
+        type: string
+      email:
+        example: owner@acme-ops.test
+        type: string
+      full_name:
+        example: Lucas Cabral
+        type: string
+      password:
+        example: CloudTenants1!
+        type: string
+      plan_code:
+        example: FREE
+        type: string
+    type: object
+  httpserver.SagaAcceptedResponse:
+    properties:
+      correlation_id:
+        example: corr_123
+        type: string
+      saga_id:
+        example: saga_123
+        type: string
+      status:
+        example: ACCEPTED
+        type: string
+    type: object
+  httpserver.StripeWebhookResponse:
+    properties:
+      planChanged:
+        example: true
+        type: boolean
+      planCode:
+        example: PRO
+        type: string
+      received:
+        example: true
+        type: boolean
+      tenantId:
+        example: tenant_123
+        type: string
+      usageSynced:
+        example: true
+        type: boolean
+    type: object
+  httpserver.Subscription:
+    properties:
+      billing_cycle:
+        example: MONTHLY
+        type: string
+      id:
+        example: sub_123
+        type: string
+      plan_code:
+        example: FREE
+        type: string
+      renews_at:
+        example: "2026-05-31T23:59:59Z"
+        type: string
+      status:
+        example: ACTIVE
+        type: string
+    type: object
+  httpserver.SwaggerTenant:
+    properties:
+      id:
+        example: tenant_123
+        type: string
+      name:
+        example: Acme Operations
+        type: string
+      slug:
+        example: acme-ops
+        type: string
+      status:
+        example: ACTIVE
+        type: string
+    type: object
+  httpserver.SwaggerUser:
+    properties:
+      email:
+        example: owner@acme-ops.test
+        type: string
+      full_name:
+        example: Lucas Cabral
+        type: string
+      id:
+        example: usr_123
+        type: string
+    type: object
+  httpserver.UpdateProjectRequest:
+    properties:
+      description:
+        example: Updated operational context
+        type: string
+      due_date:
+        example: "2026-06-15"
+        type: string
+      health:
+        example: AT_RISK
+        type: string
+      labels:
+        example:
+        - api
+        - risk
+        items:
+          type: string
+        type: array
+      name:
+        example: Customer portal
+        type: string
+      priority:
+        example: URGENT
+        type: string
+      status:
+        example: ACTIVE
+        type: string
+    type: object
+  httpserver.UpgradeRequest:
+    properties:
+      target_plan_code:
+        example: PRO
+        type: string
+    type: object
+  httpserver.UpgradeResponse:
+    properties:
+      newPlanCode:
+        example: PRO
+        type: string
+      previousPlanCode:
+        example: FREE
+        type: string
+      status:
+        example: ACTIVE
+        type: string
+      subscription_id:
+        example: sub_123
+        type: string
+    type: object
+  httpserver.UsageEvent:
+    properties:
+      amount:
+        example: 1
+        type: integer
+      created_at:
+        example: "2026-05-15T12:00:00Z"
+        type: string
+      id:
+        example: usage_evt_123
+        type: string
+      metric:
+        example: monthly_requests
+        type: string
+      source:
+        example: GET /api/v1/projects
+        type: string
+      source_id:
+        example: corr_123
+        type: string
+      tenant_id:
+        example: tenant_123
+        type: string
+    type: object
+  httpserver.UsageEventListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/httpserver.UsageEvent'
+        type: array
+      next_cursor:
+        example: cursor_123
+        type: string
+    type: object
+  httpserver.UsageMetric:
+    properties:
+      current_usage:
+        example: 115
+        type: integer
+      is_unlimited:
+        example: false
+        type: boolean
+      limit:
+        example: 1000
+        type: integer
+      metric:
+        example: monthly_requests
+        type: string
+    type: object
+  httpserver.UsageSummaryResponse:
+    properties:
+      metrics:
+        items:
+          $ref: '#/definitions/httpserver.UsageMetric'
+        type: array
+      period:
+        example: 2026-05
+        type: string
+      reset_at:
+        example: "2026-05-31T23:59:59Z"
+        type: string
+      tenant_id:
+        example: tenant_123
+        type: string
+    type: object
+info:
+  contact: {}
+  description: Public REST API exposed by the CloudTenants API Gateway.
+  title: CloudTenants Gateway API
+  version: 0.1.0
+paths:
+  /audit/facets:
+    get:
+      parameters:
+      - description: Start timestamp
+        in: query
+        name: from
+        type: string
+      - description: End timestamp
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.AuditFacetsResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List audit query facets
+      tags:
+      - Audit
+  /audit/logs:
+    get:
+      parameters:
+      - description: Audit action
+        in: query
+        name: action
+        type: string
+      - description: Entity type
+        in: query
+        name: entity_type
+        type: string
+      - description: Entity ID
+        in: query
+        name: entity_id
+        type: string
+      - description: Actor user ID
+        in: query
+        name: actor_user_id
+        type: string
+      - description: Correlation ID
+        in: query
+        name: correlation_id
+        type: string
+      - description: Start timestamp
+        in: query
+        name: from
+        type: string
+      - description: End timestamp
+        in: query
+        name: to
+        type: string
+      - description: Pagination cursor
+        in: query
+        name: cursor
+        type: string
+      - description: Page size
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.AuditLogListResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List tenant audit logs
+      tags:
+      - Audit
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Correlation ID
+        in: header
+        name: X-Correlation-Id
+        type: string
+      - description: Login payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.AuthSessionResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      summary: Authenticate a user
+      tags:
+      - Auth
+  /auth/logout:
+    post:
+      responses:
+        "204":
+          description: Session revoked
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Revoke the current refresh session
+      tags:
+      - Auth
+  /auth/onboarding-status/{saga_id}:
+    get:
+      parameters:
+      - description: Saga ID
+        in: path
+        name: saga_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.OnboardingStatusResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      summary: Read tenant onboarding workflow status
+      tags:
+      - Auth
+  /auth/refresh:
+    post:
+      parameters:
+      - description: Correlation ID
+        in: header
+        name: X-Correlation-Id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.RefreshSessionResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      summary: Rotate refresh token and issue a new access token
+      tags:
+      - Auth
+  /auth/register-company:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Idempotency key
+        in: header
+        name: Idempotency-Key
+        type: string
+      - description: Correlation ID
+        in: header
+        name: X-Correlation-Id
+        type: string
+      - description: Company registration payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.RegisterCompanyRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/httpserver.SagaAcceptedResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      summary: Start tenant onboarding for a new company
+      tags:
+      - Auth
+  /billing/checkout:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Idempotency key
+        in: header
+        name: Idempotency-Key
+        type: string
+      - description: Checkout payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.CheckoutRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.CheckoutResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a Stripe Checkout session
+      tags:
+      - Billing
+  /billing/invoices:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.InvoiceListResponse'
+      security:
+      - BearerAuth: []
+      summary: List tenant billing invoices
+      tags:
+      - Billing
+  /billing/plans:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.BillingPlanListResponse'
+      security:
+      - BearerAuth: []
+      summary: List available billing plans
+      tags:
+      - Billing
+  /billing/portal:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.PortalResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a Stripe Customer Portal session
+      tags:
+      - Billing
+  /billing/stripe/webhook:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Stripe webhook signature
+        in: header
+        name: Stripe-Signature
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.StripeWebhookResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      summary: Receive Stripe billing webhooks
+      tags:
+      - Billing
+  /billing/summary:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.BillingSummaryResponse'
+      security:
+      - BearerAuth: []
+      summary: Read billing subscription summary
+      tags:
+      - Billing
+  /billing/upgrade:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Idempotency key
+        in: header
+        name: Idempotency-Key
+        type: string
+      - description: Plan upgrade payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.UpgradeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.UpgradeResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Directly upgrade tenant billing plan
+      tags:
+      - Billing
+  /dashboard/summary:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.DashboardSummaryResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Return tenant operations dashboard summary
+      tags:
+      - Dashboard
+  /me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.IdentityResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Return the current authenticated identity
+      tags:
+      - Auth
+  /projects:
+    get:
+      parameters:
+      - description: Project status
+        in: query
+        name: status
+        type: string
+      - description: Project priority
+        in: query
+        name: priority
+        type: string
+      - description: Project label
+        in: query
+        name: label
+        type: string
+      - description: Pagination cursor
+        in: query
+        name: cursor
+        type: string
+      - description: Page size
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.ProjectListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List tenant projects
+      tags:
+      - Projects
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Idempotency key
+        in: header
+        name: Idempotency-Key
+        type: string
+      - description: Project creation payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.CreateProjectRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/httpserver.Project'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a tenant project
+      tags:
+      - Projects
+  /projects/{project_id}:
+    get:
+      parameters:
+      - description: Project ID
+        in: path
+        name: project_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.Project'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Read a project
+      tags:
+      - Projects
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Project ID
+        in: path
+        name: project_id
+        required: true
+        type: string
+      - description: Project update payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.UpdateProjectRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.Project'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpserver.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update a project
+      tags:
+      - Projects
+  /projects/{project_id}/archive:
+    post:
+      parameters:
+      - description: Project ID
+        in: path
+        name: project_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.Project'
+      security:
+      - BearerAuth: []
+      summary: Archive a project
+      tags:
+      - Projects
+  /projects/{project_id}/members:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Project ID
+        in: path
+        name: project_id
+        required: true
+        type: string
+      - description: Project member payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.ProjectMemberRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.Project'
+      security:
+      - BearerAuth: []
+      summary: Assign a project member
+      tags:
+      - Projects
+  /projects/{project_id}/notes:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Project ID
+        in: path
+        name: project_id
+        required: true
+        type: string
+      - description: Project note payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.ProjectNoteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.Project'
+      security:
+      - BearerAuth: []
+      summary: Add a project note
+      tags:
+      - Projects
+  /projects/{project_id}/restore:
+    post:
+      parameters:
+      - description: Project ID
+        in: path
+        name: project_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.Project'
+      security:
+      - BearerAuth: []
+      summary: Restore an archived project
+      tags:
+      - Projects
+  /projects/{project_id}/tasks:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Project ID
+        in: path
+        name: project_id
+        required: true
+        type: string
+      - description: Project task payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.ProjectTaskRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.Project'
+      security:
+      - BearerAuth: []
+      summary: Create or update a project task
+      tags:
+      - Projects
+  /projects/labels:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.ProjectLabelListResponse'
+      security:
+      - BearerAuth: []
+      summary: List project labels
+      tags:
+      - Projects
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Project label payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/httpserver.ProjectLabelRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/httpserver.ProjectLabel'
+      security:
+      - BearerAuth: []
+      summary: Create a project label
+      tags:
+      - Projects
+  /usage/current:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.UsageSummaryResponse'
+      security:
+      - BearerAuth: []
+      summary: Read current tenant usage and plan limits
+      tags:
+      - Usage
+  /usage/events:
+    get:
+      parameters:
+      - description: Pagination cursor
+        in: query
+        name: cursor
+        type: string
+      - description: Page size
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpserver.UsageEventListResponse'
+      security:
+      - BearerAuth: []
+      summary: List usage events
+      tags:
+      - Usage
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
