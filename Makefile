@@ -3,6 +3,11 @@ COMPOSE_ENV_FILE := $(if $(wildcard .env),--env-file .env,)
 COMPOSE := docker compose $(COMPOSE_ENV_FILE) -f $(COMPOSE_FILE)
 TF_DIR := infra/terraform/envs/dev
 TF_BOOTSTRAP_DIR := infra/terraform/bootstrap
+ifeq ($(OS),Windows_NT)
+POWERSHELL := powershell
+else
+POWERSHELL := pwsh
+endif
 export DOCKER_CONFIG := $(CURDIR)/.docker
 export BUILDX_NO_DEFAULT_ATTESTATIONS := 1
 API_SERVICES := gateway project-service usage-service audit-service
@@ -122,7 +127,7 @@ help:
 	@echo "  make docker-build-db-migrator Build the database migrator image"
 
 doctor:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/doctor.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dev/doctor.ps1
 
 seed-dev:
 	node scripts/dev/seed-dev.mjs
@@ -172,7 +177,7 @@ dev-logs:
 	$(COMPOSE) logs -f
 
 rabbitmq-reset:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/reset-rabbitmq.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dev/reset-rabbitmq.ps1
 
 docker-config:
 	$(COMPOSE) config --quiet
@@ -208,49 +213,49 @@ infra-down:
 	$(COMPOSE) stop $(INFRA_SERVICES)
 
 go-test:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-go.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-go.ps1
 
 go-race:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-go-race.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-go-race.ps1
 
 contracts-test:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-contracts.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-contracts.ps1
 
 integration-test:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-integration.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-integration.ps1
 
 test-integration: integration-test
 
 e2e-test:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-e2e.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-e2e.ps1
 
 test-e2e: e2e-test
 
 smoke-test:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-smoke.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-smoke.ps1
 
 test-smoke: smoke-test
 
 go-build:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/build-go.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/build-go.ps1
 
 gateway-run:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service gateway
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service gateway
 
 tenant-run:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service tenant
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service tenant
 
 usage-run:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service usage
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service usage
 
 project-run:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service project
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service project
 
 audit-run:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service audit
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dev/run-go.ps1 -Service audit
 
 node-test:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-node.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-node.ps1
 
 node-lint:
 	npm run lint --workspaces --if-present
@@ -271,46 +276,46 @@ saga-dev:
 	npm run start:dev --workspace=@cloudtenants/saga-orchestrator
 
 proto-lint:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/proto/lint.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/proto/lint.ps1
 
 proto-generate:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/proto/generate.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/proto/generate.ps1
 
 proto-generate-ts:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/proto/generate-ts.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/proto/generate-ts.ps1
 
 gateway-swagger:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/generate-gateway-swagger.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/generate-gateway-swagger.ps1
 
 gateway-swagger-check:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/generate-gateway-swagger.ps1 -Check
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/ci/generate-gateway-swagger.ps1 -Check
 
 db-migrate:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1
 
 db-migrate-auth:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service auth
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service auth
 
 db-migrate-tenant:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service tenant
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service tenant
 
 db-migrate-billing:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service billing
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service billing
 
 db-migrate-usage:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service usage
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service usage
 
 db-migrate-project:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service project
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service project
 
 db-migrate-audit:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service audit
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service audit
 
 db-migrate-saga:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service saga
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service saga
 
 db-migrate-notification:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service notification
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1 -Service notification
 
 tf-fmt:
 	terraform -chdir=infra/terraform fmt -recursive
@@ -340,16 +345,16 @@ deploy-destroy: tf-init
 	terraform -chdir=$(TF_DIR) destroy $(TF_DESTROY_ARGS)
 
 deploy-push-images:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/push-aws-images.ps1 -TerraformDir $(TF_DIR)
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/push-aws-images.ps1 -TerraformDir $(TF_DIR)
 
 deploy-migrate:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/run-ecs-migrator.ps1 -TerraformDir $(TF_DIR)
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/run-ecs-migrator.ps1 -TerraformDir $(TF_DIR)
 
 deploy-smoke:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/smoke-aws.ps1 -TerraformDir $(TF_DIR)
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/smoke-aws.ps1 -TerraformDir $(TF_DIR)
 
 aws-setup-files:
-	powershell -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Test-Path 'infra/terraform/envs/dev/terraform.tfvars')) { Copy-Item 'infra/terraform/envs/dev/terraform.tfvars.example' 'infra/terraform/envs/dev/terraform.tfvars' }; if (-not (Test-Path 'infra/terraform/bootstrap/terraform.tfvars')) { $$accountId = aws sts get-caller-identity --query Account --output text 2>$$null; if ($$LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($$accountId)) { $$accountId = 'ACCOUNT_ID' }; @('project_name      = \"cloudtenants\"','aws_region        = \"us-east-1\"',\"state_bucket_name = \"\"cloudtenants-terraform-state-$$accountId\"\"\",'lock_table_name   = \"cloudtenants-terraform-locks\"','github_repository = \"Lucascabral95/cloud-tenants\"','github_branch     = \"main\"') | Set-Content -Path 'infra/terraform/bootstrap/terraform.tfvars' -Encoding ascii }; Write-Host 'Terraform local files are ready.'"
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Test-Path 'infra/terraform/envs/dev/terraform.tfvars')) { Copy-Item 'infra/terraform/envs/dev/terraform.tfvars.example' 'infra/terraform/envs/dev/terraform.tfvars' }; if (-not (Test-Path 'infra/terraform/bootstrap/terraform.tfvars')) { $$accountId = aws sts get-caller-identity --query Account --output text 2>$$null; if ($$LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($$accountId)) { $$accountId = 'ACCOUNT_ID' }; @('project_name      = \"cloudtenants\"','aws_region        = \"us-east-1\"',\"state_bucket_name = \"\"cloudtenants-terraform-state-$$accountId\"\"\",'lock_table_name   = \"cloudtenants-terraform-locks\"','github_repository = \"Lucascabral95/cloud-tenants\"','github_branch     = \"main\"') | Set-Content -Path 'infra/terraform/bootstrap/terraform.tfvars' -Encoding ascii }; Write-Host 'Terraform local files are ready.'"
 
 aws-bootstrap-init: aws-setup-files tf-bootstrap-init
 
@@ -358,7 +363,7 @@ aws-bootstrap-plan: aws-setup-files tf-bootstrap-plan
 aws-bootstrap-apply: aws-setup-files tf-bootstrap-apply
 
 aws-import-github-oidc: aws-setup-files tf-bootstrap-init
-	powershell -NoProfile -ExecutionPolicy Bypass -Command "$$accountId = aws sts get-caller-identity --query Account --output text; if ($$LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($$accountId)) { throw 'Could not read AWS account id.' }; $$providerArn = \"arn:aws:iam::$${accountId}:oidc-provider/token.actions.githubusercontent.com\"; terraform -chdir='$(TF_BOOTSTRAP_DIR)' import aws_iam_openid_connect_provider.github $$providerArn"
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -Command "$$accountId = aws sts get-caller-identity --query Account --output text; if ($$LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($$accountId)) { throw 'Could not read AWS account id.' }; $$providerArn = \"arn:aws:iam::$${accountId}:oidc-provider/token.actions.githubusercontent.com\"; terraform -chdir='$(TF_BOOTSTRAP_DIR)' import aws_iam_openid_connect_provider.github $$providerArn"
 
 aws-first-time-setup: aws-bootstrap-apply aws-print-github-role
 
@@ -372,10 +377,10 @@ aws-infra-validate: tf-validate
 aws-plan: aws-setup-files deploy-plan
 
 aws-sync-dev-foundation: aws-setup-files
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/sync-aws-foundation-state.ps1 -TerraformDir $(TF_DIR)
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/sync-aws-foundation-state.ps1 -TerraformDir $(TF_DIR)
 
 aws-sync-stripe-vars: aws-setup-files
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/sync-stripe-tfvars.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/sync-stripe-tfvars.ps1
 
 aws-apply: aws-setup-files
 	$(MAKE) aws-sync-stripe-vars
@@ -400,7 +405,7 @@ aws-push-images: deploy-push-images
 aws-run-migrations: deploy-migrate
 
 aws-redeploy-services: aws-setup-files
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/redeploy-ecs-services.ps1 -TerraformDir $(TF_DIR)
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/redeploy-ecs-services.ps1 -TerraformDir $(TF_DIR)
 
 aws-smoke-test: deploy-smoke
 
@@ -414,7 +419,7 @@ aws-deploy:
 	$(MAKE) aws-print-urls
 
 aws-detach-ecr-state: aws-setup-files
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/detach-ecr-state.ps1 -TerraformDir $(TF_DIR)
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/deploy/detach-ecr-state.ps1 -TerraformDir $(TF_DIR)
 
 aws-force-unlock: aws-setup-files
 	terraform -chdir=$(TF_DIR) force-unlock -force $(LOCK_ID)
@@ -427,10 +432,10 @@ docker-build-db-migrator:
 	docker build -f infra/docker/db-migrator/Dockerfile -t cloudtenants-db-migrator:local .
 
 clean:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/clean.ps1
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dev/clean.ps1
 
 clean-deps:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/clean.ps1 -IncludeDependencies
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dev/clean.ps1 -IncludeDependencies
 
 test: go-test node-test contracts-test
 
