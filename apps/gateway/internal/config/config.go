@@ -1,6 +1,10 @@
 package config
 
-import "os"
+import (
+	"os"
+	"strconv"
+	"time"
+)
 
 type Config struct {
 	ServiceName          string
@@ -19,6 +23,16 @@ type Config struct {
 	ProjectGRPCAddr      string
 	AuditGRPCAddr        string
 	OrchestratorGRPCAddr string
+	ProxyTimeout         time.Duration
+	ReadTimeout          time.Duration
+	WriteTimeout         time.Duration
+	IdleTimeout          time.Duration
+	ShutdownTimeout      time.Duration
+	MaxInflightRequests  int
+	RateLimitEnabled     bool
+	RateLimitRPS         float64
+	RateLimitBurst       int
+	RateLimitCleanup     time.Duration
 }
 
 func Load() Config {
@@ -39,6 +53,16 @@ func Load() Config {
 		ProjectGRPCAddr:      getenv("PROJECT_GRPC_ADDR", "localhost:50055"),
 		AuditGRPCAddr:        getenv("AUDIT_GRPC_ADDR", "localhost:50056"),
 		OrchestratorGRPCAddr: getenv("SAGA_GRPC_ADDR", "localhost:50057"),
+		ProxyTimeout:         getenvDuration("GATEWAY_PROXY_TIMEOUT_MS", 10*time.Second),
+		ReadTimeout:          getenvDuration("GATEWAY_HTTP_READ_TIMEOUT_MS", 15*time.Second),
+		WriteTimeout:         getenvDuration("GATEWAY_HTTP_WRITE_TIMEOUT_MS", 15*time.Second),
+		IdleTimeout:          getenvDuration("GATEWAY_HTTP_IDLE_TIMEOUT_MS", 60*time.Second),
+		ShutdownTimeout:      getenvDuration("GATEWAY_HTTP_SHUTDOWN_TIMEOUT_MS", 15*time.Second),
+		MaxInflightRequests:  getenvInt("GATEWAY_MAX_INFLIGHT_REQUESTS", 200),
+		RateLimitEnabled:     getenvBool("GATEWAY_RATE_LIMIT_ENABLED", true),
+		RateLimitRPS:         getenvFloat("GATEWAY_RATE_LIMIT_REQUESTS_PER_SECOND", 25),
+		RateLimitBurst:       getenvInt("GATEWAY_RATE_LIMIT_BURST", 50),
+		RateLimitCleanup:     getenvDuration("GATEWAY_RATE_LIMIT_CLEANUP_INTERVAL_MS", 5*time.Minute),
 	}
 }
 
@@ -49,4 +73,51 @@ func getenv(key, fallback string) string {
 	}
 
 	return value
+}
+
+func getenvInt(key string, fallback int) int {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 {
+		return fallback
+	}
+
+	return parsed
+}
+
+func getenvFloat(key string, fallback float64) float64 {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+
+	parsed, err := strconv.ParseFloat(value, 64)
+	if err != nil || parsed <= 0 {
+		return fallback
+	}
+
+	return parsed
+}
+
+func getenvBool(key string, fallback bool) bool {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return fallback
+	}
+
+	return parsed
+}
+
+func getenvDuration(key string, fallback time.Duration) time.Duration {
+	milliseconds := getenvInt(key, int(fallback/time.Millisecond))
+	return time.Duration(milliseconds) * time.Millisecond
 }

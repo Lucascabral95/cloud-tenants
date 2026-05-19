@@ -33,6 +33,10 @@ func CorrelationIDFromContext(ctx context.Context) string {
 	return value
 }
 
+func CorrelationIDHeader() string {
+	return correlationIDHeader
+}
+
 func newCorrelationID() string {
 	var bytes [16]byte
 	if _, err := rand.Read(bytes[:]); err != nil {

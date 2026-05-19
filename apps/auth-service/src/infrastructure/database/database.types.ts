@@ -27,14 +27,30 @@ export interface DatabasePool {
   ): Promise<DatabaseQueryResult<TRow>>;
   connect(): Promise<DatabasePoolClient>;
   end(): Promise<void>;
+  on(event: "error", listener: (error: Error) => void): void;
+  readonly totalCount: number;
+  readonly idleCount: number;
+  readonly waitingCount: number;
+  readonly options?: {
+    readonly max?: number;
+    readonly min?: number;
+  };
 }
 
 export interface DatabasePoolConfiguration {
   application_name: string;
   connectionString: string;
   max: number;
+  min?: number;
   idleTimeoutMillis: number;
   connectionTimeoutMillis: number;
+  maxLifetimeSeconds?: number;
+  maxUses?: number;
+  query_timeout?: number;
+  statement_timeout?: number;
+  idle_in_transaction_session_timeout?: number;
+  keepAlive?: boolean;
+  allowExitOnIdle?: boolean;
   ssl?: {
     rejectUnauthorized: boolean;
   };

@@ -17,6 +17,15 @@ type Store struct {
 	pool *pgxpool.Pool
 }
 
+type PoolStats struct {
+	AcquireCount      int64 `json:"acquire_count"`
+	AcquiredConns     int32 `json:"acquired_connections"`
+	IdleConns         int32 `json:"idle_connections"`
+	TotalConns        int32 `json:"total_connections"`
+	MaxConns          int32 `json:"max_connections"`
+	EmptyAcquireCount int64 `json:"empty_acquire_count"`
+}
+
 type UsageMetric struct {
 	Metric       string `json:"metric"`
 	CurrentUsage int64  `json:"current_usage"`
@@ -67,6 +76,18 @@ func (s *Store) Close() {
 
 func (s *Store) Ping(ctx context.Context) error {
 	return s.pool.Ping(ctx)
+}
+
+func (s *Store) PoolStats() PoolStats {
+	stats := s.pool.Stat()
+	return PoolStats{
+		AcquireCount:      stats.AcquireCount(),
+		AcquiredConns:     stats.AcquiredConns(),
+		IdleConns:         stats.IdleConns(),
+		TotalConns:        stats.TotalConns(),
+		MaxConns:          stats.MaxConns(),
+		EmptyAcquireCount: stats.EmptyAcquireCount(),
+	}
 }
 
 type Server struct {

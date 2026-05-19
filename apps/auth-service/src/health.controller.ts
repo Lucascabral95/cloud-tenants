@@ -1,12 +1,33 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
+import { DatabaseService } from "./infrastructure/database/database.service";
 
 @Controller()
 export class HealthController {
+  constructor(private readonly databaseService: DatabaseService) {}
+
   @Get("health")
-  health() {
-    return {
-      status: "ok",
-      service: "auth-service"
-    };
+  async health() {
+    try {
+      await this.databaseService.checkReadiness();
+      return {
+        status: "ok",
+        service: "auth-service",
+        database: {
+          status: "up",
+          ...this.databaseService.getPoolStats()
+        }
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "database unavailable";
+      throw new ServiceUnavailableException({
+        status: "degraded",
+        service: "auth-service",
+        database: {
+          status: "down",
+          error: message,
+          ...this.databaseService.getPoolStats()
+        }
+      });
+    }
   }
 }
