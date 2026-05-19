@@ -4,7 +4,7 @@ import { requestJson, runtimeConfig, uniqueEmail, uniqueSlug, assertStatus } fro
 import { readOne } from "../helpers/postgres.mjs";
 import { waitForOnboardingStatus } from "../helpers/scenarios.mjs";
 
-test("register-company keeps transactional integrity when owner email exists with mismatched credentials", async () => {
+test("register-company rejects mismatched owner credentials without creating partial tenant state", async () => {
   const config = runtimeConfig();
   const sharedEmail = uniqueEmail("tx-owner");
   const firstSlug = uniqueSlug("tx-a");
@@ -41,19 +41,15 @@ test("register-company keeps transactional integrity when owner email exists wit
       initial_plan_code: "FREE"
     })
   });
-  assertStatus(secondRegister.response, 202);
-  await waitForOnboardingStatus(secondRegister.body.saga_id, {
-    acceptedStatuses: ["COMPENSATED"],
-    rejectedStatuses: ["COMPLETED", "COMPENSATION_FAILED"],
-    label: `compensated transactional onboarding ${secondSlug}`
-  });
+  assertStatus(secondRegister.response, 409);
+  assert.equal(secondRegister.body?.code, "OWNER_CREDENTIALS_MISMATCH");
 
-  const rolledBackTenant = await readOne(
+  const rejectedTenant = await readOne(
     "auth_db",
     "SELECT id::text AS id FROM tenant_workspaces WHERE slug = $1 LIMIT 1",
     [secondSlug]
   );
-  assert.equal(rolledBackTenant, null);
+  assert.equal(rejectedTenant, null);
 
   const committedTenant = await readOne(
     "auth_db",
