@@ -19,6 +19,7 @@
     "test:contracts": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-contracts.ps1",
     "test:contracts:runtime": "node --test --test-concurrency=1 \"tests/contract/runtime/**/*.test.mjs\"",
     "test:integration": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-integration.ps1",
+    "test:resilience": "node --test --test-concurrency=1 \"tests/integration/onboarding-resilience.integration.test.mjs\"",
     "test:e2e": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-e2e.ps1",
     "test:smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-smoke.ps1",
     "test:db": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db/migrate.ps1",

@@ -37,16 +37,17 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 
 	authProxy := newAuthProxy(cfg.AuthHTTPURL, cfg.InternalAPIToken)
 	billingProxy := newServiceProxy(cfg.BillingHTTPURL, "billing-service", cfg.InternalAPIToken)
+	sagaProxy := newServiceProxy(cfg.SagaHTTPURL, "saga-orchestrator", cfg.InternalAPIToken)
 	projectProxy := newServiceProxy(cfg.ProjectHTTPURL, "project-service", cfg.InternalAPIToken)
 	usageProxy := newServiceProxy(cfg.UsageHTTPURL, "usage-service", cfg.InternalAPIToken)
 	auditProxy := newServiceProxy(cfg.AuditHTTPURL, "audit-service", cfg.InternalAPIToken)
 
-	mux.HandleFunc("POST /api/v1/auth/register-company", authProxy.handle("/internal/auth/register-company"))
+	mux.HandleFunc("POST /api/v1/auth/register-company", handleRegisterCompany(sagaProxy))
 	mux.HandleFunc("POST /api/v1/auth/login", authProxy.handle("/internal/auth/login"))
 	mux.HandleFunc("POST /api/v1/auth/refresh", authProxy.handle("/internal/auth/refresh"))
 	mux.HandleFunc("POST /api/v1/auth/logout", authProxy.handle("/internal/auth/logout"))
 	mux.HandleFunc("GET /api/v1/me", authProxy.handle("/internal/auth/me"))
-	mux.HandleFunc("GET /api/v1/auth/onboarding-status/", authProxy.handleOnboardingStatus)
+	mux.HandleFunc("GET /api/v1/auth/onboarding-status/", handleOnboardingStatus(sagaProxy))
 	mux.HandleFunc("GET /api/v1/dashboard/summary", handleDashboardSummary(authProxy, projectProxy, usageProxy, auditProxy))
 	mux.HandleFunc("GET /api/v1/projects", handleListProjects(authProxy, projectProxy, usageProxy))
 	mux.HandleFunc("POST /api/v1/projects", handleCreateProject(authProxy, projectProxy, usageProxy, auditProxy))
@@ -119,6 +120,39 @@ func notImplementedHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		"message":        "route is declared in the MVP contract but not implemented yet",
 		"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
 	})
+}
+
+func handleRegisterCompany(saga serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		body, ok := readObjectBody(w, r)
+		if !ok {
+			return
+		}
+		body["idempotency_key"] = r.Header.Get("Idempotency-Key")
+
+		result, status, err := serviceJSON(r.Context(), saga, stdhttp.MethodPost, "/internal/sagas/tenant-onboarding", nil, body)
+		if err != nil {
+			writeUpstreamError(w, r, saga, err)
+			return
+		}
+		writeRawJSON(w, status, result)
+	}
+}
+
+func handleOnboardingStatus(saga serviceProxy) stdhttp.HandlerFunc {
+	return func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		sagaID := strings.TrimPrefix(r.URL.Path, "/api/v1/auth/onboarding-status/")
+		if sagaID == "" {
+			writeJSON(w, stdhttp.StatusBadRequest, map[string]string{
+				"code":           "VALIDATION_ERROR",
+				"message":        "saga_id is required",
+				"correlation_id": middleware.CorrelationIDFromContext(r.Context()),
+			})
+			return
+		}
+
+		proxyServiceJSON(w, r, saga, stdhttp.MethodGet, "/internal/sagas/"+sagaID, nil, nil)
+	}
 }
 
 func writeJSON(w stdhttp.ResponseWriter, status int, body any) {

@@ -40,8 +40,9 @@ type IncrementUsageRequest struct {
 }
 
 type SyncPlanLimitsRequest struct {
-	TenantID string `json:"tenant_id"`
-	PlanCode string `json:"plan_code"`
+	TenantID       string `json:"tenant_id"`
+	PlanCode       string `json:"plan_code"`
+	IdempotencyKey string `json:"idempotency_key"`
 }
 
 type UsageEvent struct {
@@ -82,6 +83,29 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /internal/usage/increment", s.handleIncrementUsage)
 	mux.HandleFunc("POST /internal/usage/consume", s.handleConsumeUsage)
 	mux.HandleFunc("POST /internal/usage/plan-limits/sync", s.handleSyncPlanLimits)
+	mux.HandleFunc("POST /internal/usage/plan-limits/disable", s.handleDisablePlanLimits)
+}
+
+func (s *Server) handleDisablePlanLimits(w http.ResponseWriter, r *http.Request) {
+	var input SyncPlanLimitsRequest
+	defer r.Body.Close()
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "Request body is invalid.")
+		return
+	}
+	if input.TenantID == "" {
+		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "tenant_id is required.")
+		return
+	}
+
+	if err := s.store.DisablePlanLimits(r.Context(), input.TenantID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"tenant_id": input.TenantID,
+		"status":    "DISABLED",
+	})
 }
 
 func (s *Server) handleCurrentUsage(w http.ResponseWriter, r *http.Request) {
@@ -310,6 +334,16 @@ func (s *Store) SyncPlanLimits(ctx context.Context, tenantID string, planCode st
 	}
 
 	return s.CurrentUsage(ctx, tenantID)
+}
+
+func (s *Store) DisablePlanLimits(ctx context.Context, tenantID string) error {
+	_, err := s.pool.Exec(ctx, `
+		UPDATE tenant_plan_limits
+		SET enabled = false,
+		    updated_at = now()
+		WHERE tenant_id = $1
+	`, tenantID)
+	return err
 }
 
 func (s *Store) ListUsageEvents(ctx context.Context, tenantID string, metric string, pageSize int) ([]UsageEvent, error) {

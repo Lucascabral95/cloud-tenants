@@ -1,52 +1,24 @@
 import assert from "node:assert/strict";
-import { assertStatus, requestJson, runtimeConfig, uniqueEmail, uniqueSlug, waitFor } from "./runtime.mjs";
+import {
+  assertStatus,
+  requestJson,
+  runtimeConfig,
+  sleep,
+  uniqueEmail,
+  uniqueSlug,
+  waitFor
+} from "./runtime.mjs";
 
 export async function registerTenantAndLogin(options = {}) {
-  const config = runtimeConfig();
-  const tenantSlug = options.tenantSlug ?? uniqueSlug(options.slugPrefix ?? "tenant");
-  const ownerEmail = options.ownerEmail ?? uniqueEmail(options.emailPrefix ?? "owner");
-  const ownerPassword = options.ownerPassword ?? "CloudTenants1!";
-  const ownerFullName = options.ownerFullName ?? "Test Owner";
-  const companyName = options.companyName ?? `Test ${tenantSlug}`;
-  const initialPlanCode = options.initialPlanCode ?? "FREE";
-  const registerIdempotencyKey = options.registerIdempotencyKey ?? `register-${tenantSlug}`;
-
-  const register = await requestJson(`${config.gatewayBaseUrl}/auth/register-company`, {
-    method: "POST",
-    headers: { "Idempotency-Key": registerIdempotencyKey },
-    body: JSON.stringify({
-      company_name: companyName,
-      tenant_slug: tenantSlug,
-      owner_email: ownerEmail,
-      owner_password: ownerPassword,
-      owner_full_name: ownerFullName,
-      initial_plan_code: initialPlanCode
-    })
+  const onboarding = await startTenantOnboarding(options);
+  await waitForOnboardingStatus(onboarding.sagaId, {
+    acceptedStatuses: ["COMPLETED"],
+    rejectedStatuses: ["FAILED", "COMPENSATED", "COMPENSATION_FAILED"],
+    label: `tenant onboarding ${onboarding.tenantSlug}`
   });
-  assertStatus(register.response, 202);
-  assert.equal(typeof register.body?.saga_id, "string");
 
-  await waitFor(
-    `tenant onboarding ${tenantSlug}`,
-    async () => {
-      const onboarding = await requestJson(
-        `${config.gatewayBaseUrl}/auth/onboarding-status/${register.body.saga_id}`,
-        { method: "GET" }
-      );
-
-      assertStatus(onboarding.response, 200);
-      const status = onboarding.body?.status;
-      if (status === "COMPLETED") {
-        return onboarding.body;
-      }
-      if (status === "FAILED" || status === "COMPENSATED" || status === "COMPENSATION_FAILED") {
-        throw new Error(`Onboarding finished with terminal failure status ${status}.`);
-      }
-
-      throw new Error(`Onboarding still running with status ${status}.`);
-    },
-    { timeoutMs: 30_000, intervalMs: 500 }
-  );
+  const config = runtimeConfig();
+  const { tenantSlug, ownerEmail, ownerPassword } = onboarding;
 
   const login = await waitFor(
     `login readiness for ${tenantSlug}`,
@@ -74,11 +46,77 @@ export async function registerTenantAndLogin(options = {}) {
   assert.equal(login.body?.tenant?.slug, tenantSlug);
 
   return {
+    ...onboarding,
+    login
+  };
+}
+
+export async function startTenantOnboarding(options = {}) {
+  const config = runtimeConfig();
+  const tenantSlug = options.tenantSlug ?? uniqueSlug(options.slugPrefix ?? "tenant");
+  const ownerEmail = options.ownerEmail ?? uniqueEmail(options.emailPrefix ?? "owner");
+  const ownerPassword = options.ownerPassword ?? "CloudTenants1!";
+  const ownerFullName = options.ownerFullName ?? "Test Owner";
+  const companyName = options.companyName ?? `Test ${tenantSlug}`;
+  const initialPlanCode = options.initialPlanCode ?? "FREE";
+  const registerIdempotencyKey = options.registerIdempotencyKey ?? `register-${tenantSlug}`;
+
+  const register = await requestJson(`${config.gatewayBaseUrl}/auth/register-company`, {
+    method: "POST",
+    headers: { "Idempotency-Key": registerIdempotencyKey },
+    body: JSON.stringify({
+      company_name: companyName,
+      tenant_slug: tenantSlug,
+      owner_email: ownerEmail,
+      owner_password: ownerPassword,
+      owner_full_name: ownerFullName,
+      initial_plan_code: initialPlanCode
+    })
+  });
+  assertStatus(register.response, 202);
+  assert.equal(typeof register.body?.saga_id, "string");
+
+  return {
+    sagaId: register.body.saga_id,
     tenantSlug,
     ownerEmail,
     ownerPassword,
     ownerFullName,
-    login,
+    companyName,
+    initialPlanCode,
+    registerIdempotencyKey,
     register
   };
+}
+
+export async function waitForOnboardingStatus(sagaId, options = {}) {
+  const config = runtimeConfig();
+  const acceptedStatuses = options.acceptedStatuses ?? ["COMPLETED"];
+  const rejectedStatuses = options.rejectedStatuses ?? [];
+  const timeoutMs = options.timeoutMs ?? 30_000;
+  const intervalMs = options.intervalMs ?? 500;
+  const startedAt = Date.now();
+  let lastStatus = null;
+
+  while (Date.now() - startedAt < timeoutMs) {
+    const onboarding = await requestJson(
+      `${config.gatewayBaseUrl}/auth/onboarding-status/${sagaId}`,
+      { method: "GET" }
+    );
+
+    assertStatus(onboarding.response, 200);
+    const status = onboarding.body?.status;
+    lastStatus = status;
+    if (acceptedStatuses.includes(status)) {
+      return onboarding.body;
+    }
+    if (rejectedStatuses.includes(status)) {
+      throw new Error(`Onboarding finished with rejected status ${status}.`);
+    }
+
+    await sleep(intervalMs);
+  }
+
+  const label = options.label ?? `onboarding status ${sagaId}`;
+  throw new Error(`Timed out waiting for ${label}. Last status: ${lastStatus ?? "unknown"}`);
 }

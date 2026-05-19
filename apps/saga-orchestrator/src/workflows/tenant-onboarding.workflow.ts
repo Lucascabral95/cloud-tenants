@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { createHash } from "node:crypto";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { SagaStatus } from "../common/saga-status";
 import { UnitOfWork } from "../infrastructure/database/unit-of-work";
 import { SagaStep, SagaStepStatus } from "../steps/saga-step";
@@ -90,7 +90,8 @@ export class TenantOnboardingWorkflow {
             owner_email: command.ownerEmail,
             owner_full_name: command.ownerFullName,
             initial_plan_code: command.initialPlanCode,
-            owner_password_provided: true
+            owner_password_ciphertext: encryptSecret(command.ownerPassword),
+            idempotency_key: command.idempotencyKey
           }
         },
         client
@@ -165,4 +166,18 @@ function createRequestHash(command: StartTenantOnboardingCommand): string {
 
 function expiresInHours(hours: number): Date {
   return new Date(Date.now() + hours * 60 * 60 * 1000);
+}
+
+function encryptSecret(value: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
+  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return [iv, tag, ciphertext].map((part) => part.toString("base64url")).join(".");
+}
+
+function encryptionKey(): Buffer {
+  return createHash("sha256")
+    .update(process.env.SAGA_PAYLOAD_ENCRYPTION_KEY ?? "cloudtenants-local-saga-payload-key")
+    .digest();
 }

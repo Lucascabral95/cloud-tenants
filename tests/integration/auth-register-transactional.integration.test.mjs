@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { requestJson, runtimeConfig, uniqueEmail, uniqueSlug, assertStatus } from "../helpers/runtime.mjs";
 import { readOne } from "../helpers/postgres.mjs";
+import { waitForOnboardingStatus } from "../helpers/scenarios.mjs";
 
 test("register-company keeps transactional integrity when owner email exists with mismatched credentials", async () => {
   const config = runtimeConfig();
@@ -22,6 +23,11 @@ test("register-company keeps transactional integrity when owner email exists wit
     })
   });
   assertStatus(firstRegister.response, 202);
+  await waitForOnboardingStatus(firstRegister.body.saga_id, {
+    acceptedStatuses: ["COMPLETED"],
+    rejectedStatuses: ["FAILED", "COMPENSATED", "COMPENSATION_FAILED"],
+    label: `first transactional onboarding ${firstSlug}`
+  });
 
   const secondRegister = await requestJson(`${config.gatewayBaseUrl}/auth/register-company`, {
     method: "POST",
@@ -35,8 +41,12 @@ test("register-company keeps transactional integrity when owner email exists wit
       initial_plan_code: "FREE"
     })
   });
-  assert.equal(secondRegister.response.status, 409);
-  assert.equal(secondRegister.body.code, "OWNER_CREDENTIALS_MISMATCH");
+  assertStatus(secondRegister.response, 202);
+  await waitForOnboardingStatus(secondRegister.body.saga_id, {
+    acceptedStatuses: ["COMPENSATED"],
+    rejectedStatuses: ["COMPLETED", "COMPENSATION_FAILED"],
+    label: `compensated transactional onboarding ${secondSlug}`
+  });
 
   const rolledBackTenant = await readOne(
     "auth_db",

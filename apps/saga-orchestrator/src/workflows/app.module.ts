@@ -9,13 +9,16 @@ import { SagaEventsRepository } from "./infrastructure/postgres/saga-events.repo
 import { SagaInstancesRepository } from "./infrastructure/postgres/saga-instances.repository";
 import { SagaStepsRepository } from "./infrastructure/postgres/saga-steps.repository";
 import { SagaTimeoutsRepository } from "./infrastructure/postgres/saga-timeouts.repository";
+import { TenantOnboardingController } from "./tenant-onboarding.controller";
+import { TenantOnboardingRunner } from "./tenant-onboarding.runner";
 import { TenantOnboardingWorkflow } from "./tenant-onboarding.workflow";
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [HealthController],
+  controllers: [HealthController, TenantOnboardingController],
   providers: [
     TenantOnboardingWorkflow,
+    TenantOnboardingRunner,
     SagaInstancesRepository,
     SagaStepsRepository,
     SagaAttemptsRepository,
