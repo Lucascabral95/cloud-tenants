@@ -31,6 +31,28 @@ paths:
                 $ref: "#/components/schemas/SagaAcceptedResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
+  /auth/onboarding-status/{saga_id}:
+    get:
+      summary: Read tenant onboarding workflow status
+      operationId: getTenantOnboardingStatus
+      security: []
+      parameters:
+        - name: saga_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Tenant onboarding status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SagaStatusResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /auth/login:
     post:
       summary: Authenticate a user
@@ -542,6 +564,12 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     PlanLimitExceeded:
       description: Tenant exceeded its plan limit
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource was not found
       content:
         application/json:
           schema:
@@ -1146,6 +1174,35 @@ components:
         status:
           type: string
           enum: [PENDING, RUNNING, COMPLETED, FAILED, COMPENSATING, COMPENSATED, COMPENSATION_FAILED]
+    SagaStatusResponse:
+      type: object
+      required: [saga_id, saga_type, status, steps]
+      properties:
+        saga_id:
+          type: string
+          format: uuid
+        saga_type:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, RUNNING, COMPLETED, FAILED, COMPENSATING, COMPENSATED, COMPENSATION_FAILED]
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/SagaStep"
+    SagaStep:
+      type: object
+      required: [name, status, attempts, error_message]
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, RUNNING, COMPLETED, FAILED, COMPENSATING, COMPENSATED]
+        attempts:
+          type: integer
+        error_message:
+          type: string
     ErrorResponse:
       type: object
       required: [code, message, correlation_id]

@@ -42,6 +42,16 @@ const billingPortalSchema = z.object({
   idempotency_key: z.string().min(8)
 });
 
+const trialSubscriptionSchema = z.object({
+  tenant_id: z.string().uuid(),
+  plan_code: z.enum(["FREE", "PRO", "ENTERPRISE"]),
+  idempotency_key: z.string().min(8)
+});
+
+const cancelSubscriptionSchema = z.object({
+  tenant_id: z.string().uuid()
+});
+
 @Controller("internal/billing")
 export class BillingHttpController {
   constructor(private readonly billingService: BillingService) {}
@@ -109,6 +119,46 @@ export class BillingHttpController {
         changedBy: parsed.data.changed_by,
         idempotencyKey: parsed.data.idempotency_key
       });
+    } catch (error) {
+      throw translateBillingHttpError(error);
+    }
+  }
+
+  @Post("trial-subscription")
+  async createTrialSubscription(@Body() body: unknown) {
+    const parsed = trialSubscriptionSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Invalid trial subscription request",
+        correlation_id: "billing-service"
+      });
+    }
+
+    try {
+      return await this.billingService.createTrialSubscription({
+        tenantId: parsed.data.tenant_id,
+        planCode: parsed.data.plan_code,
+        idempotencyKey: parsed.data.idempotency_key
+      });
+    } catch (error) {
+      throw translateBillingHttpError(error);
+    }
+  }
+
+  @Post("subscription/cancel")
+  async cancelSubscription(@Body() body: unknown) {
+    const parsed = cancelSubscriptionSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Invalid subscription cancellation request",
+        correlation_id: "billing-service"
+      });
+    }
+
+    try {
+      return await this.billingService.cancelCurrentSubscription(parsed.data.tenant_id);
     } catch (error) {
       throw translateBillingHttpError(error);
     }

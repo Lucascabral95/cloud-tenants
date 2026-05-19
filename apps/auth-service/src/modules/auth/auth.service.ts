@@ -83,6 +83,20 @@ const logoutSchema = z.object({
   refresh_token: z.string().min(32).optional()
 });
 
+const onboardingOwnerSchema = z.object({
+  tenant_id: z.string().uuid(),
+  tenant_slug: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/),
+  company_name: z.string().trim().min(2),
+  owner_email: z.string().trim().email(),
+  owner_password: z.string().min(8),
+  owner_full_name: z.string().trim().min(2),
+  idempotency_key: z.string().min(8)
+});
+
+const compensateOnboardingOwnerSchema = z.object({
+  tenant_id: z.string().uuid()
+});
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -171,6 +185,142 @@ export class AuthService {
         status: "COMPLETED"
       };
     });
+  }
+
+  async createOnboardingOwner(input: unknown) {
+    const payload = parseOrThrow(onboardingOwnerSchema, input);
+    const normalizedEmail = payload.owner_email.toLowerCase();
+    const normalizedSlug = payload.tenant_slug.toLowerCase();
+    const passwordHash = await argon2.hash(payload.owner_password);
+
+    return this.unitOfWork.runInTransaction("auth.create-onboarding-owner", async (client) => {
+      await this.databaseService.query(
+        "auth.tenant-workspaces.upsert-onboarding",
+        `
+          INSERT INTO tenant_workspaces (id, slug, name, status)
+          VALUES ($1::uuid, $2, $3, 'ONBOARDING')
+          ON CONFLICT (id)
+          DO UPDATE SET
+            slug = EXCLUDED.slug,
+            name = EXCLUDED.name,
+            updated_at = now()
+        `,
+        [payload.tenant_id, normalizedSlug, payload.company_name],
+        client
+      );
+
+      const existingUser = await this.usersRepository.findByEmail(normalizedEmail, client);
+      const user =
+        existingUser ??
+        (await this.usersRepository.createUser(
+          {
+            email: normalizedEmail,
+            fullName: payload.owner_full_name,
+            status: "ACTIVE"
+          },
+          client
+        ));
+
+      if (!existingUser) {
+        await this.credentialsRepository.createCredential(
+          {
+            userId: user.id,
+            passwordHash,
+            passwordAlgorithm: "argon2id",
+            passwordVersion: 1
+          },
+          client
+        );
+      } else {
+        const credential = await this.findCredentialByUserId(user.id);
+        if (!credential || !(await argon2.verify(credential.password_hash, payload.owner_password))) {
+          throw new AuthHttpError(
+            409,
+            "OWNER_CREDENTIALS_MISMATCH",
+            "The owner email already exists with different credentials."
+          );
+        }
+      }
+
+      const existingMembership = await this.tenantMembershipsRepository.findActiveMembership(
+        user.id,
+        payload.tenant_id,
+        client
+      );
+      const membership =
+        existingMembership ??
+        (await this.tenantMembershipsRepository.createOwnerMembership(
+          {
+            userId: user.id,
+            tenantId: payload.tenant_id,
+            role: TenantRole.Owner,
+            metadata: {
+              source: "tenant-onboarding",
+              idempotency_key: payload.idempotency_key
+            }
+          },
+          client
+        ));
+
+      return {
+        user_id: user.id,
+        membership_id: membership.id,
+        status: "ACTIVE"
+      };
+    });
+  }
+
+  async compensateOnboardingOwner(input: unknown) {
+    const payload = parseOrThrow(compensateOnboardingOwnerSchema, input);
+
+    return this.unitOfWork.runInTransaction("auth.compensate-onboarding-owner", async (client) => {
+      await this.databaseService.query(
+        "auth.tenant-memberships.remove-onboarding",
+        `
+          UPDATE tenant_memberships
+          SET status = 'REMOVED',
+              updated_at = now()
+          WHERE tenant_id = $1::uuid
+            AND metadata->>'source' = 'tenant-onboarding'
+        `,
+        [payload.tenant_id],
+        client
+      );
+      await this.databaseService.query(
+        "auth.tenant-workspaces.mark-onboarding-failed",
+        `
+          UPDATE tenant_workspaces
+          SET status = 'ONBOARDING_FAILED',
+              updated_at = now()
+          WHERE id = $1::uuid
+        `,
+        [payload.tenant_id],
+        client
+      );
+      return {
+        tenant_id: payload.tenant_id,
+        status: "COMPENSATED"
+      };
+    });
+  }
+
+  async activateOnboardingOwner(input: unknown) {
+    const payload = parseOrThrow(compensateOnboardingOwnerSchema, input);
+    await this.databaseService.query(
+      "auth.tenant-workspaces.activate-onboarding",
+      `
+        UPDATE tenant_workspaces
+        SET status = 'ACTIVE',
+            updated_at = now()
+        WHERE id = $1::uuid
+      `,
+      [payload.tenant_id]
+    );
+
+    return {
+      tenant_id: payload.tenant_id,
+      status: "ACTIVE"
+    };
   }
 
   async login(input: unknown, sessionContext: { ipAddress: string | null; userAgent: string | null }) {

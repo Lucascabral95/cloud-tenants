@@ -293,6 +293,7 @@ function Test-ReconcilableChecksumMismatch {
 
   $reconcilableMigrations = @(
     "billing_db|000006_stripe_billing.sql",
+    "billing_db|000007_paid_plan_limits.sql",
     "usage_db|000006_paid_plan_limits.sql"
   )
 

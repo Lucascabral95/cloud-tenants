@@ -8,6 +8,7 @@ type Config struct {
 	InternalAPIToken     string
 	AuthHTTPURL          string
 	BillingHTTPURL       string
+	SagaHTTPURL          string
 	ProjectHTTPURL       string
 	UsageHTTPURL         string
 	AuditHTTPURL         string
@@ -27,6 +28,7 @@ func Load() Config {
 		InternalAPIToken:     getenv("INTERNAL_API_TOKEN", ""),
 		AuthHTTPURL:          getenv("AUTH_HTTP_URL", "http://localhost:3002"),
 		BillingHTTPURL:       getenv("BILLING_HTTP_URL", "http://localhost:3003"),
+		SagaHTTPURL:          getenv("SAGA_HTTP_URL", "http://localhost:3004"),
 		ProjectHTTPURL:       getenv("PROJECT_HTTP_URL", "http://localhost:8084"),
 		UsageHTTPURL:         getenv("USAGE_HTTP_URL", "http://localhost:8083"),
 		AuditHTTPURL:         getenv("AUDIT_HTTP_URL", "http://localhost:8085"),

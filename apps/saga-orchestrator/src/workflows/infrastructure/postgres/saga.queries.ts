@@ -49,6 +49,58 @@ export const SELECT_SAGA_INSTANCE_BY_TYPE_AND_IDEMPOTENCY_KEY_SQL = `
   FOR UPDATE
 `;
 
+export const SELECT_TENANT_ONBOARDING_BY_SLUG_FOR_UPDATE_SQL = `
+  SELECT
+    id,
+    saga_type,
+    aggregate_type,
+    aggregate_id,
+    status,
+    idempotency_key,
+    correlation_id,
+    context,
+    result_payload,
+    error_message,
+    started_at,
+    completed_at,
+    created_at,
+    updated_at
+  FROM saga_instances
+  WHERE saga_type = 'TENANT_ONBOARDING'
+    AND context->>'tenant_slug' = $1
+    AND idempotency_key <> $2
+    AND status NOT IN ('FAILED', 'COMPENSATED')
+  ORDER BY created_at ASC
+  LIMIT 1
+  FOR UPDATE
+`;
+
+export const SELECT_TENANT_ONBOARDING_BY_OWNER_EMAIL_FOR_UPDATE_SQL = `
+  SELECT
+    id,
+    saga_type,
+    aggregate_type,
+    aggregate_id,
+    status,
+    idempotency_key,
+    correlation_id,
+    context,
+    result_payload,
+    error_message,
+    started_at,
+    completed_at,
+    created_at,
+    updated_at
+  FROM saga_instances
+  WHERE saga_type = 'TENANT_ONBOARDING'
+    AND context->>'owner_email' = $1
+    AND idempotency_key <> $2
+    AND status NOT IN ('FAILED', 'COMPENSATED')
+  ORDER BY created_at ASC
+  LIMIT 1
+  FOR UPDATE
+`;
+
 export const UPDATE_SAGA_INSTANCE_COMPLETED_SQL = `
   UPDATE saga_instances
   SET status = $2,

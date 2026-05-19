@@ -33,6 +33,7 @@ services:
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-cloudtenants-internal-token}
       AUTH_HTTP_URL: http://auth-service:3002
       BILLING_HTTP_URL: http://billing-service:3003
+      SAGA_HTTP_URL: http://saga-orchestrator:3004
       PROJECT_HTTP_URL: http://project-service:8084
       USAGE_HTTP_URL: http://usage-service:8083
       AUDIT_HTTP_URL: http://audit-service:8085
@@ -107,6 +108,15 @@ services:
     environment:
       SAGA_HTTP_PORT: 3004
       ORCHESTRATOR_DATABASE_URL: postgresql://cloudtenants:cloudtenants@postgres:5432/orchestrator_db?sslmode=disable
+      AUTH_HTTP_URL: http://auth-service:3002
+      TENANT_HTTP_URL: http://tenant-service:8082
+      BILLING_HTTP_URL: http://billing-service:3003
+      USAGE_HTTP_URL: http://usage-service:8083
+      AUDIT_HTTP_URL: http://audit-service:8085
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-cloudtenants-internal-token}
+      SAGA_MAX_STEP_ATTEMPTS: ${SAGA_MAX_STEP_ATTEMPTS:-6}
+      SAGA_STEP_RETRY_DELAY_MS: ${SAGA_STEP_RETRY_DELAY_MS:-2000}
+      SAGA_WORKER_POLL_INTERVAL_MS: ${SAGA_WORKER_POLL_INTERVAL_MS:-500}
       TENANT_GRPC_ADDR: tenant-service:50052
       AUTH_GRPC_ADDR: auth-service:50051
       BILLING_GRPC_ADDR: billing-service:50053

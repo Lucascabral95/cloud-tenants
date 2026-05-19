@@ -260,6 +260,47 @@ export class BillingService {
     };
   }
 
+  async cancelCurrentSubscription(tenantId: string) {
+    if (!tenantId) {
+      throw new Error("tenant_id is required");
+    }
+
+    return this.unitOfWork.runInTransaction("billing.cancel-current-subscription", async (client) => {
+      const subscription = await this.subscriptionsRepository.findCurrentByTenantId(tenantId, client);
+      if (!subscription) {
+        return {
+          tenantId,
+          subscriptionId: null,
+          status: "NO_ACTIVE_SUBSCRIPTION"
+        };
+      }
+
+      await this.subscriptionsRepository.updateFromStripe(
+        {
+          subscriptionId: subscription.id,
+          planCode: subscription.planCode,
+          status: "CANCELLED",
+          billingCycle: subscription.billingCycle,
+          currentPeriodStart: subscription.currentPeriodStart,
+          currentPeriodEnd: subscription.currentPeriodEnd,
+          cancelledAt: new Date(),
+          cancellationReason: "TENANT_ONBOARDING_COMPENSATION",
+          stripeCustomerId: subscription.stripeCustomerId,
+          stripeSubscriptionId: subscription.stripeSubscriptionId,
+          stripePriceId: subscription.stripePriceId,
+          stripeCheckoutSessionId: subscription.stripeCheckoutSessionId
+        },
+        client
+      );
+
+      return {
+        tenantId,
+        subscriptionId: subscription.id,
+        status: "CANCELLED"
+      };
+    });
+  }
+
   async listInvoices(tenantId: string, pageSize: number): Promise<BillingInvoice[]> {
     if (!tenantId) {
       throw new Error("tenant_id is required");

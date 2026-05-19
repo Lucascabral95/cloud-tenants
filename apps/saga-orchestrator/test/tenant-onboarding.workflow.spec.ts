@@ -1,4 +1,5 @@
 import { TenantOnboardingWorkflow } from "../src/workflows/tenant-onboarding.workflow";
+import { OwnerCredentialsMismatchError, TenantSlugAlreadyExistsError } from "../src/workflows/tenant-onboarding.errors";
 
 describe("TenantOnboardingWorkflow", () => {
   it("creates the expected onboarding step plan", () => {
@@ -147,6 +148,69 @@ describe("TenantOnboardingWorkflow", () => {
       })
     ).rejects.toThrow("idempotency key was reused with a different request");
   });
+
+  it("rejects onboarding when the tenant slug is already being onboarded", async () => {
+    const sagaInstancesRepository = createSagaInstancesRepositoryMock({
+      findTenantOnboardingBySlugForUpdate: jest.fn().mockResolvedValue(createSagaInstanceRecord({
+        context: {
+          tenant_slug: "acme",
+          owner_email: "existing@example.com"
+        }
+      }))
+    });
+    const workflow = new TenantOnboardingWorkflow(
+      createUnitOfWorkMock(),
+      sagaInstancesRepository,
+      createSagaStepsRepositoryMock(),
+      createSagaEventsRepositoryMock(),
+      createIdempotencyRepositoryMock()
+    );
+
+    await expect(
+      workflow.start({
+        companyName: "Acme",
+        tenantSlug: "acme",
+        ownerEmail: "owner@example.com",
+        ownerPassword: "strong-password",
+        ownerFullName: "Owner User",
+        initialPlanCode: "FREE",
+        idempotencyKey: "register-company-004"
+      })
+    ).rejects.toBeInstanceOf(TenantSlugAlreadyExistsError);
+    expect(sagaInstancesRepository.createRunningInstance).not.toHaveBeenCalled();
+  });
+
+  it("rejects onboarding when the owner email is already being onboarded with different credentials", async () => {
+    const sagaInstancesRepository = createSagaInstancesRepositoryMock({
+      findTenantOnboardingByOwnerEmailForUpdate: jest.fn().mockResolvedValue(createSagaInstanceRecord({
+        context: {
+          tenant_slug: "existing",
+          owner_email: "owner@example.com",
+          owner_password_ciphertext: "invalid-ciphertext"
+        }
+      }))
+    });
+    const workflow = new TenantOnboardingWorkflow(
+      createUnitOfWorkMock(),
+      sagaInstancesRepository,
+      createSagaStepsRepositoryMock(),
+      createSagaEventsRepositoryMock(),
+      createIdempotencyRepositoryMock()
+    );
+
+    await expect(
+      workflow.start({
+        companyName: "Acme",
+        tenantSlug: "acme",
+        ownerEmail: "owner@example.com",
+        ownerPassword: "strong-password",
+        ownerFullName: "Owner User",
+        initialPlanCode: "FREE",
+        idempotencyKey: "register-company-005"
+      })
+    ).rejects.toBeInstanceOf(OwnerCredentialsMismatchError);
+    expect(sagaInstancesRepository.createRunningInstance).not.toHaveBeenCalled();
+  });
 });
 
 function createUnitOfWorkMock() {
@@ -155,25 +219,33 @@ function createUnitOfWorkMock() {
   } as any;
 }
 
-function createSagaInstancesRepositoryMock() {
+function createSagaInstancesRepositoryMock(overrides: Record<string, unknown> = {}) {
   return {
-    createRunningInstance: jest.fn().mockResolvedValue({
-      id: "saga-1",
-      sagaType: "TENANT_ONBOARDING",
-      aggregateType: "TENANT",
-      aggregateId: null,
-      status: "RUNNING",
-      idempotencyKey: "register-company-001",
-      correlationId: "register-company-001",
-      context: {},
-      resultPayload: null,
-      errorMessage: null,
-      startedAt: new Date(),
-      completedAt: null,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    })
+    createRunningInstance: jest.fn().mockResolvedValue(createSagaInstanceRecord()),
+    findTenantOnboardingBySlugForUpdate: jest.fn().mockResolvedValue(null),
+    findTenantOnboardingByOwnerEmailForUpdate: jest.fn().mockResolvedValue(null),
+    ...overrides
   } as any;
+}
+
+function createSagaInstanceRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "saga-1",
+    sagaType: "TENANT_ONBOARDING",
+    aggregateType: "TENANT",
+    aggregateId: null,
+    status: "RUNNING",
+    idempotencyKey: "register-company-001",
+    correlationId: "register-company-001",
+    context: {},
+    resultPayload: null,
+    errorMessage: null,
+    startedAt: new Date(),
+    completedAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides
+  };
 }
 
 function createSagaStepsRepositoryMock() {

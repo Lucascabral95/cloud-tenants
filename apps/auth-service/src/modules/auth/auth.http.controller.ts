@@ -26,6 +26,33 @@ export class AuthHttpController {
     }
   }
 
+  @Post("onboarding-owner")
+  async createOnboardingOwner(@Body() body: unknown, @Res() response: HttpResponse) {
+    try {
+      return response.status(200).json(await this.authService.createOnboardingOwner(body));
+    } catch (error) {
+      return writeAuthError(response, error);
+    }
+  }
+
+  @Post("onboarding-owner/compensate")
+  async compensateOnboardingOwner(@Body() body: unknown, @Res() response: HttpResponse) {
+    try {
+      return response.status(200).json(await this.authService.compensateOnboardingOwner(body));
+    } catch (error) {
+      return writeAuthError(response, error);
+    }
+  }
+
+  @Post("onboarding-owner/activate")
+  async activateOnboardingOwner(@Body() body: unknown, @Res() response: HttpResponse) {
+    try {
+      return response.status(200).json(await this.authService.activateOnboardingOwner(body));
+    } catch (error) {
+      return writeAuthError(response, error);
+    }
+  }
+
   @Post("login")
   async login(@Body() body: unknown, @Req() request: HttpRequest, @Res() response: HttpResponse) {
     try {
