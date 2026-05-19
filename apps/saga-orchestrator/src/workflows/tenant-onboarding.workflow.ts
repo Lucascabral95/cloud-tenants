@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { SagaStatus } from "../common/saga-status";
 import { UnitOfWork } from "../infrastructure/database/unit-of-work";
 import { SagaStep, SagaStepStatus } from "../steps/saga-step";
@@ -8,6 +8,7 @@ import { IdempotencyRepository } from "./infrastructure/postgres/idempotency.rep
 import { SagaEventsRepository } from "./infrastructure/postgres/saga-events.repository";
 import { SagaInstancesRepository } from "./infrastructure/postgres/saga-instances.repository";
 import { SagaStepsRepository } from "./infrastructure/postgres/saga-steps.repository";
+import { OwnerCredentialsMismatchError, TenantSlugAlreadyExistsError } from "./tenant-onboarding.errors";
 
 export type StartTenantOnboardingCommand = {
   companyName: string;
@@ -74,6 +75,24 @@ export class TenantOnboardingWorkflow {
 
       if (idempotencyRecord.status === "COMPLETED") {
         return idempotencyRecord.responsePayload as StartTenantOnboardingResult;
+      }
+
+      const existingSlugOnboarding = await this.sagaInstancesRepository.findTenantOnboardingBySlugForUpdate(
+        command.tenantSlug,
+        command.idempotencyKey,
+        client
+      );
+      if (existingSlugOnboarding) {
+        throw new TenantSlugAlreadyExistsError(command.tenantSlug);
+      }
+
+      const existingOwnerOnboarding = await this.sagaInstancesRepository.findTenantOnboardingByOwnerEmailForUpdate(
+        command.ownerEmail,
+        command.idempotencyKey,
+        client
+      );
+      if (existingOwnerOnboarding && !ownerPasswordMatches(existingOwnerOnboarding.context, command.ownerPassword)) {
+        throw new OwnerCredentialsMismatchError(command.ownerEmail);
       }
 
       const sagaInstance = await this.sagaInstancesRepository.createRunningInstance(
@@ -174,6 +193,44 @@ function encryptSecret(value: string): string {
   const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return [iv, tag, ciphertext].map((part) => part.toString("base64url")).join(".");
+}
+
+function ownerPasswordMatches(context: Record<string, unknown>, candidatePassword: string): boolean {
+  const encryptedPassword = stringContextValue(context, "owner_password_ciphertext");
+  if (!encryptedPassword) {
+    return false;
+  }
+
+  try {
+    return constantTimeEquals(decryptSecret(encryptedPassword), candidatePassword);
+  } catch {
+    return false;
+  }
+}
+
+function decryptSecret(value: string): string {
+  const [ivRaw, tagRaw, ciphertextRaw] = value.split(".");
+  if (!ivRaw || !tagRaw || !ciphertextRaw) {
+    throw new Error("invalid encrypted saga payload");
+  }
+
+  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(ivRaw, "base64url"));
+  decipher.setAuthTag(Buffer.from(tagRaw, "base64url"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(ciphertextRaw, "base64url")),
+    decipher.final()
+  ]).toString("utf8");
+}
+
+function constantTimeEquals(left: string, right: string): boolean {
+  const leftBuffer = Buffer.from(left, "utf8");
+  const rightBuffer = Buffer.from(right, "utf8");
+  return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function stringContextValue(context: Record<string, unknown>, key: string): string | null {
+  const value = context[key];
+  return typeof value === "string" && value.length > 0 ? value : null;
 }
 
 function encryptionKey(): Buffer {
