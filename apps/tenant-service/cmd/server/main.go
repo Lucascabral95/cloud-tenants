@@ -8,10 +8,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lucas/cloud-tenants/apps/tenant-service/internal/application"
 )
@@ -24,21 +26,61 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := pgxpool.New(ctx, getenv("TENANT_DATABASE_URL", "postgresql://cloudtenants:cloudtenants@localhost:5432/tenant_db?sslmode=disable"))
+	pool, err := newPool(ctx, "TENANT", getenv("TENANT_DATABASE_URL", "postgresql://cloudtenants:cloudtenants@localhost:5432/tenant_db?sslmode=disable"))
 	if err != nil {
 		logger.Error("database pool initialization failed", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 	defer pool.Close()
+	if err := pool.Ping(ctx); err != nil {
+		logger.Error("database ping failed", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
 
 	runHTTPServer(ctx, "tenant-service", getenv("TENANT_HTTP_ADDR", ":8082"), logger, pool)
 }
 
 func runHTTPServer(ctx context.Context, serviceName, addr string, logger *slog.Logger, pool *pgxpool.Pool) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok","service":"` + serviceName + `"}`))
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		healthCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+
+		stats := pool.Stat()
+		body := map[string]any{
+			"status":  "ok",
+			"service": serviceName,
+			"database": map[string]any{
+				"status": "up",
+				"pool": map[string]any{
+					"acquire_count":        stats.AcquireCount(),
+					"acquired_connections": stats.AcquiredConns(),
+					"idle_connections":     stats.IdleConns(),
+					"total_connections":    stats.TotalConns(),
+					"max_connections":      stats.MaxConns(),
+					"empty_acquire_count":  stats.EmptyAcquireCount(),
+				},
+			},
+		}
+		status := http.StatusOK
+		if err := pool.Ping(healthCtx); err != nil {
+			status = http.StatusServiceUnavailable
+			body["status"] = "degraded"
+			body["database"] = map[string]any{
+				"status": "down",
+				"error":  err.Error(),
+				"pool": map[string]any{
+					"acquire_count":        stats.AcquireCount(),
+					"acquired_connections": stats.AcquiredConns(),
+					"idle_connections":     stats.IdleConns(),
+					"total_connections":    stats.TotalConns(),
+					"max_connections":      stats.MaxConns(),
+					"empty_acquire_count":  stats.EmptyAcquireCount(),
+				},
+			}
+		}
+
+		writeJSON(w, status, body)
 	})
 	mux.HandleFunc("POST /internal/tenants", handleCreateTenant(pool))
 	mux.HandleFunc("/internal/tenants/", handleTenantSubroutes(pool))
@@ -46,7 +88,10 @@ func runHTTPServer(ctx context.Context, serviceName, addr string, logger *slog.L
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
+		ReadHeaderTimeout: getenvDuration("TENANT_HTTP_READ_HEADER_TIMEOUT_MS", 5*time.Second),
+		ReadTimeout:       getenvDuration("TENANT_HTTP_READ_TIMEOUT_MS", 15*time.Second),
+		WriteTimeout:      getenvDuration("TENANT_HTTP_WRITE_TIMEOUT_MS", 15*time.Second),
+		IdleTimeout:       getenvDuration("TENANT_HTTP_IDLE_TIMEOUT_MS", 60*time.Second),
 	}
 
 	errCh := make(chan error, 1)
@@ -57,7 +102,7 @@ func runHTTPServer(ctx context.Context, serviceName, addr string, logger *slog.L
 
 	select {
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), getenvDuration("TENANT_HTTP_SHUTDOWN_TIMEOUT_MS", 15*time.Second))
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
 			logger.Error("health server shutdown failed", slog.String("error", err.Error()))
@@ -201,4 +246,46 @@ func getenv(key, fallback string) string {
 	}
 
 	return value
+}
+
+func getenvInt(key string, fallback int) int {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 {
+		return fallback
+	}
+
+	return parsed
+}
+
+func getenvDuration(key string, fallback time.Duration) time.Duration {
+	return time.Duration(getenvInt(key, int(fallback/time.Millisecond))) * time.Millisecond
+}
+
+func newPool(ctx context.Context, prefix string, databaseURL string) (*pgxpool.Pool, error) {
+	config, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		return nil, err
+	}
+
+	config.MinConns = int32(getenvInt(prefix+"_DATABASE_POOL_MIN_CONNS", 2))
+	config.MaxConns = int32(getenvInt(prefix+"_DATABASE_POOL_MAX_CONNS", 20))
+	if config.MinConns > config.MaxConns {
+		config.MinConns = config.MaxConns
+	}
+	config.MaxConnIdleTime = getenvDuration(prefix+"_DATABASE_MAX_CONN_IDLE_TIME_MS", 30*time.Second)
+	config.MaxConnLifetime = getenvDuration(prefix+"_DATABASE_MAX_CONN_LIFETIME_MS", 30*time.Minute)
+	config.HealthCheckPeriod = getenvDuration(prefix+"_DATABASE_HEALTHCHECK_PERIOD_MS", 30*time.Second)
+	config.ConnConfig.ConnectTimeout = getenvDuration(prefix+"_DATABASE_CONNECT_TIMEOUT_MS", 5*time.Second)
+	config.ConnConfig.RuntimeParams["statement_timeout"] = strconv.Itoa(getenvInt(prefix+"_DATABASE_STATEMENT_TIMEOUT_MS", 15000))
+	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = strconv.Itoa(getenvInt(prefix+"_DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS", 10000))
+	config.BeforeAcquire = func(_ context.Context, conn *pgx.Conn) bool {
+		return !conn.IsClosed()
+	}
+
+	return pgxpool.NewWithConfig(ctx, config)
 }

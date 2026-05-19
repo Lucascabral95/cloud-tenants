@@ -23,6 +23,12 @@ $services = @(
 )
 
 $knownChecksumAliases = @{
+  "auth_db|000006_onboarding_compensation.sql" = @(
+    "f09a5484c9bf3055f5a96257bed33e275e27ee3739ef36af5e8239347303b50a"
+  )
+  "orchestrator_db|000004_resilience_runtime.sql" = @(
+    "df24afe2e5382fb25e090b2b001ee422bd0ff94a51713ad945ccb10b584891e1"
+  )
   "billing_db|000006_stripe_billing.sql" = @(
     "14678dea86b49281420b40a66e78834e39ad128ca2dab7aad113a0cb8ad60bd3"
   )

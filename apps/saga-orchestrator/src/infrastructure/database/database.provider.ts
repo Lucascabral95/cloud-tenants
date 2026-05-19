@@ -1,19 +1,46 @@
-import { Provider } from "@nestjs/common";
+import { Logger, Provider } from "@nestjs/common";
 import { DATABASE_POOL } from "./database.constants";
 import { DatabasePool, DatabasePoolConfiguration, DatabasePoolConstructor } from "./database.types";
 
-const DEFAULT_POOL_MAX = 10;
-const DEFAULT_IDLE_TIMEOUT_MS = 10_000;
+const DEFAULT_POOL_MAX = 20;
+const DEFAULT_POOL_MIN = 2;
+const DEFAULT_IDLE_TIMEOUT_MS = 30_000;
 const DEFAULT_CONNECTION_TIMEOUT_MS = 5_000;
+const DEFAULT_MAX_LIFETIME_SECONDS = 1_800;
+const DEFAULT_MAX_USES = 7_500;
+const DEFAULT_QUERY_TIMEOUT_MS = 15_000;
+const DEFAULT_STATEMENT_TIMEOUT_MS = 15_000;
+const DEFAULT_IDLE_IN_TRANSACTION_TIMEOUT_MS = 10_000;
+const DEFAULT_KEEP_ALIVE = true;
+const DEFAULT_ALLOW_EXIT_ON_IDLE = false;
 const { Pool } = require("pg") as { Pool: DatabasePoolConstructor };
+const logger = new Logger("SagaDatabasePoolProvider");
 
-function parseInteger(value: string | undefined, fallback: number): number {
+function parseInteger(value: string | undefined, fallback: number, minimum = 0): number {
   if (!value) {
     return fallback;
   }
 
   const parsed = Number.parseInt(value, 10);
-  return Number.isNaN(parsed) ? fallback : parsed;
+  if (Number.isNaN(parsed) || parsed < minimum) {
+    return fallback;
+  }
+  return parsed;
+}
+
+function parseBoolean(value: string | undefined, fallback: boolean): boolean {
+  if (!value) {
+    return fallback;
+  }
+
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "true") {
+    return true;
+  }
+  if (normalized === "false") {
+    return false;
+  }
+  return fallback;
 }
 
 function resolveSslConfig(connectionString: string): DatabasePoolConfiguration["ssl"] {
@@ -46,18 +73,50 @@ export const databasePoolProvider: Provider = {
     const configuration: DatabasePoolConfiguration = {
       application_name: "cloudtenants-saga-orchestrator",
       connectionString,
-      max: parseInteger(process.env.SAGA_DATABASE_POOL_MAX, DEFAULT_POOL_MAX),
-      idleTimeoutMillis: parseInteger(process.env.SAGA_DATABASE_IDLE_TIMEOUT_MS, DEFAULT_IDLE_TIMEOUT_MS),
+      max: parseInteger(process.env.SAGA_DATABASE_POOL_MAX, DEFAULT_POOL_MAX, 1),
+      min: parseInteger(process.env.SAGA_DATABASE_POOL_MIN, DEFAULT_POOL_MIN, 0),
+      idleTimeoutMillis: parseInteger(process.env.SAGA_DATABASE_IDLE_TIMEOUT_MS, DEFAULT_IDLE_TIMEOUT_MS, 1),
       connectionTimeoutMillis: parseInteger(
         process.env.SAGA_DATABASE_CONNECTION_TIMEOUT_MS,
-        DEFAULT_CONNECTION_TIMEOUT_MS
-      )
+        DEFAULT_CONNECTION_TIMEOUT_MS,
+        1
+      ),
+      maxLifetimeSeconds: parseInteger(
+        process.env.SAGA_DATABASE_MAX_LIFETIME_SECONDS,
+        DEFAULT_MAX_LIFETIME_SECONDS,
+        1
+      ),
+      maxUses: parseInteger(process.env.SAGA_DATABASE_MAX_USES, DEFAULT_MAX_USES, 1),
+      query_timeout: parseInteger(process.env.SAGA_DATABASE_QUERY_TIMEOUT_MS, DEFAULT_QUERY_TIMEOUT_MS, 1),
+      statement_timeout: parseInteger(
+        process.env.SAGA_DATABASE_STATEMENT_TIMEOUT_MS,
+        DEFAULT_STATEMENT_TIMEOUT_MS,
+        1
+      ),
+      idle_in_transaction_session_timeout: parseInteger(
+        process.env.SAGA_DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS,
+        DEFAULT_IDLE_IN_TRANSACTION_TIMEOUT_MS,
+        1
+      ),
+      keepAlive: parseBoolean(process.env.SAGA_DATABASE_KEEP_ALIVE, DEFAULT_KEEP_ALIVE),
+      allowExitOnIdle: parseBoolean(process.env.SAGA_DATABASE_ALLOW_EXIT_ON_IDLE, DEFAULT_ALLOW_EXIT_ON_IDLE)
     };
+    configuration.min = Math.min(configuration.min ?? 0, configuration.max);
     const ssl = resolveSslConfig(connectionString);
     if (ssl) {
       configuration.ssl = ssl;
     }
 
-    return new Pool(configuration);
+    const pool = new Pool(configuration);
+    pool.on("error", (error) => {
+      logger.error(
+        JSON.stringify({
+          service: "saga-orchestrator",
+          component: "database-pool",
+          error: error.message
+        })
+      );
+    });
+    return pool;
   }
 };

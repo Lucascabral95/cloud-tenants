@@ -20,8 +20,9 @@ import (
 )
 
 type Server struct {
-	httpServer *stdhttp.Server
-	logger     *slog.Logger
+	httpServer      *stdhttp.Server
+	logger          *slog.Logger
+	shutdownTimeout time.Duration
 }
 
 func NewServer(cfg config.Config, logger *slog.Logger) *Server {
@@ -35,12 +36,12 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 		httpSwagger.PersistAuthorization(true),
 	))
 
-	authProxy := newAuthProxy(cfg.AuthHTTPURL, cfg.InternalAPIToken)
-	billingProxy := newServiceProxy(cfg.BillingHTTPURL, "billing-service", cfg.InternalAPIToken)
-	sagaProxy := newServiceProxy(cfg.SagaHTTPURL, "saga-orchestrator", cfg.InternalAPIToken)
-	projectProxy := newServiceProxy(cfg.ProjectHTTPURL, "project-service", cfg.InternalAPIToken)
-	usageProxy := newServiceProxy(cfg.UsageHTTPURL, "usage-service", cfg.InternalAPIToken)
-	auditProxy := newServiceProxy(cfg.AuditHTTPURL, "audit-service", cfg.InternalAPIToken)
+	authProxy := newAuthProxy(cfg.AuthHTTPURL, cfg.InternalAPIToken, cfg.ProxyTimeout)
+	billingProxy := newServiceProxy(cfg.BillingHTTPURL, "billing-service", cfg.InternalAPIToken, cfg.ProxyTimeout)
+	sagaProxy := newServiceProxy(cfg.SagaHTTPURL, "saga-orchestrator", cfg.InternalAPIToken, cfg.ProxyTimeout)
+	projectProxy := newServiceProxy(cfg.ProjectHTTPURL, "project-service", cfg.InternalAPIToken, cfg.ProxyTimeout)
+	usageProxy := newServiceProxy(cfg.UsageHTTPURL, "usage-service", cfg.InternalAPIToken, cfg.ProxyTimeout)
+	auditProxy := newServiceProxy(cfg.AuditHTTPURL, "audit-service", cfg.InternalAPIToken, cfg.ProxyTimeout)
 
 	mux.HandleFunc("POST /api/v1/auth/register-company", handleRegisterCompany(sagaProxy))
 	mux.HandleFunc("POST /api/v1/auth/login", authProxy.handle("/internal/auth/login"))
@@ -70,15 +71,26 @@ func NewServer(cfg config.Config, logger *slog.Logger) *Server {
 		mux.HandleFunc(route, notImplementedHandler)
 	}
 
-	handler := middleware.CorrelationID(mux)
+	traffic := middleware.NewTrafficController(
+		cfg.RateLimitEnabled,
+		cfg.RateLimitRPS,
+		cfg.RateLimitBurst,
+		cfg.RateLimitCleanup,
+		cfg.MaxInflightRequests,
+	)
+	handler := middleware.CorrelationID(traffic.Wrap(mux))
 
 	return &Server{
 		httpServer: &stdhttp.Server{
 			Addr:              cfg.HTTPAddr,
 			Handler:           handler,
 			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       cfg.ReadTimeout,
+			WriteTimeout:      cfg.WriteTimeout,
+			IdleTimeout:       cfg.IdleTimeout,
 		},
-		logger: logger,
+		logger:          logger,
+		shutdownTimeout: cfg.ShutdownTimeout,
 	}
 }
 
@@ -91,7 +103,7 @@ func (s *Server) Run(ctx context.Context) error {
 
 	select {
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), s.shutdownTimeout)
 		defer cancel()
 		return s.httpServer.Shutdown(shutdownCtx)
 	case err := <-errCh:
@@ -216,12 +228,12 @@ type serviceProxy struct {
 	client        *stdhttp.Client
 }
 
-func newServiceProxy(baseURL, serviceName string, internalToken string) serviceProxy {
+func newServiceProxy(baseURL, serviceName string, internalToken string, timeout time.Duration) serviceProxy {
 	return serviceProxy{
 		baseURL:       strings.TrimRight(baseURL, "/"),
 		serviceName:   serviceName,
 		internalToken: internalToken,
-		client:        &stdhttp.Client{Timeout: 10 * time.Second},
+		client:        &stdhttp.Client{Timeout: timeout},
 	}
 }
 
@@ -695,11 +707,11 @@ type authProxy struct {
 	client        *stdhttp.Client
 }
 
-func newAuthProxy(baseURL string, internalToken string) authProxy {
+func newAuthProxy(baseURL string, internalToken string, timeout time.Duration) authProxy {
 	return authProxy{
 		baseURL:       strings.TrimRight(baseURL, "/"),
 		internalToken: internalToken,
-		client:        &stdhttp.Client{Timeout: 10 * time.Second},
+		client:        &stdhttp.Client{Timeout: timeout},
 	}
 }
 

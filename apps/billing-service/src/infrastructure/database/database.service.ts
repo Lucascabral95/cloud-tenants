@@ -11,19 +11,37 @@ import {
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
+  private ready = false;
 
   constructor(@Inject(DATABASE_POOL) private readonly pool: DatabasePool) {}
 
   async onModuleInit(): Promise<void> {
-    await this.query("billing.database.healthcheck", "SELECT 1 AS ok");
+    await this.checkReadiness();
+    this.ready = true;
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.ready = false;
     await this.pool.end();
   }
 
   getPool(): DatabasePool {
     return this.pool;
+  }
+
+  async checkReadiness(): Promise<void> {
+    await this.query("billing.database.healthcheck", "SELECT 1 AS ok");
+  }
+
+  getPoolStats() {
+    return {
+      ready: this.ready,
+      totalConnections: this.pool.totalCount,
+      idleConnections: this.pool.idleCount,
+      waitingRequests: this.pool.waitingCount,
+      maxConnections: this.pool.options?.max ?? null,
+      minConnections: this.pool.options?.min ?? null
+    };
   }
 
   async query<TRow extends DatabaseQueryResultRow>(
