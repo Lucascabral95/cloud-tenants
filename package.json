@@ -34,8 +34,8 @@
     "contracts:buf:lint": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/buf-lint.ps1"
   },
   "devDependencies": {
-    "@bufbuild/buf": "^1.50.0",
-    "@bufbuild/protoc-gen-es": "^2.12.0",
+    "@bufbuild/buf": "^1.71.0",
+    "@bufbuild/protoc-gen-es": "^2.12.1",
     "typescript": "^5.7.0"
   }
 }
